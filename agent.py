@@ -51,13 +51,6 @@ def _semaphore() -> asyncio.Semaphore:
     return _SEM
 
 
-def _runtime() -> dict[str, str]:
-    return {
-        "server_url": os.getenv("OPENCODE_SERVER_URL", "").rstrip("/"),
-        "api_key": os.getenv("OPENCODE_API_KEY", ""),
-    }
-
-
 def _parse_model(model: str | None) -> tuple[str, str]:
     value = model or DEFAULT_FREE_MODEL
     if "/" in value:
@@ -327,13 +320,12 @@ RATING_INSTRUCTION = (
 # OpenCode readiness
 # ---------------------------------------------------------------------------
 
-async def ensure_opencode_ready(*, server_url: str = "") -> None:
-    """Verify OpenCode CLI is available for subprocess ACP mode."""
-    _ = server_url  # legacy compatibility
+async def ensure_opencode_ready() -> None:
+    """Verify the OpenCode CLI is on PATH for subprocess ACP mode."""
     if not shutil.which("opencode"):
         raise RuntimeError(
             "OpenCode CLI not found on PATH. Install with:\n"
-            "  curl -fsSL https://opencode.ai/install | bash\n"
+            "  curl -fsSL https://opencode.ai/v2/install | bash\n"
         )
 
 

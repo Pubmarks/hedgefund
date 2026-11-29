@@ -3,8 +3,7 @@
 Runs a full 4-phase analysis (analysts, debate, trader, risk) and writes
 the stitched result to a single markdown file.
 
-Defaults to subprocess ACP (`opencode acp`) via opencode-agent-sdk.
-Set OPENCODE_SERVER_URL to use an external `opencode serve`.
+Uses subprocess ACP (`opencode acp`) via opencode-agent-sdk.
 
 Run with uv:
     uv run --frozen python main.py AAPL
