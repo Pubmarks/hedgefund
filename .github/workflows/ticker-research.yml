@@ -82,33 +82,36 @@ jobs:
         id: utc
         run: echo "date=$(date -u +%Y-%m-%d)" >> "$GITHUB_OUTPUT"
 
-      - name: Macro cache window
-        id: macro_cfg
+      - name: Cache window
+        id: cache_cfg
         env:
-          RAW: ${{ vars.MACRO_CACHE_DAYS }}
+          RAW: ${{ vars.CACHE_DAYS }}
         run: |
           days="${RAW:-1}"
           if ! [[ "$days" =~ ^[1-9][0-9]*$ ]]; then
-            echo "Invalid MACRO_CACHE_DAYS=${RAW:-<unset>}, using 1" >&2
+            echo "Invalid CACHE_DAYS=${RAW:-<unset>}, using 1" >&2
             days=1
           fi
           echo "cache_days=$days" >> "$GITHUB_OUTPUT"
-          echo "MACRO_CACHE_DAYS=$days"
+          echo "CACHE_DAYS=$days"
 
-      - name: Restore global macro cache
-        id: macro_cache
+      - name: Restore research cache
+        id: cache
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          path: out/global
-          key: hedgefund-macro-global-${{ steps.utc.outputs.date }}
-          # Prefix fallback only when the window is wider than today.
-          restore-keys: ${{ steps.macro_cfg.outputs.cache_days != '1' && 'hedgefund-macro-global-' || '' }}
+          path: out
+          # Per-date+ticker key so concurrent runs never collide on save; the
+          # app's UTC-day TTL decides which restored files are reused.
+          key: hedgefund-research-${{ steps.utc.outputs.date }}-${{ steps.ticker.outputs.value }}
+          restore-keys: |
+            hedgefund-research-${{ steps.utc.outputs.date }}-
+            hedgefund-research-
 
       - name: Prepare report directories
         run: |
           ticker='${{ steps.ticker.outputs.value }}'
           mkdir -p "${GITHUB_WORKSPACE}/out/global" "${GITHUB_WORKSPACE}/out/${ticker}"
-          sudo chown -R 10001:10001 "${GITHUB_WORKSPACE}/out/global" "${GITHUB_WORKSPACE}/out/${ticker}"
+          sudo chown -R 10001:10001 "${GITHUB_WORKSPACE}/out"
 
       - name: Run research
         id: research
@@ -119,20 +122,19 @@ jobs:
           HEDGEFUND_QUICK_MODEL: ${{ vars.HEDGEFUND_QUICK_MODEL }}
           HEDGEFUND_DEEP_MODEL: ${{ vars.HEDGEFUND_DEEP_MODEL }}
           HEDGEFUND_EPIC_MODEL: ${{ vars.HEDGEFUND_EPIC_MODEL }}
-          MACRO_CACHE_DAYS: ${{ steps.macro_cfg.outputs.cache_days }}
+          CACHE_DAYS: ${{ steps.cache_cfg.outputs.cache_days }}
         run: |
           ticker='${{ steps.ticker.outputs.value }}'
           image='${{ steps.meta.outputs.tags }}'
           docker run --rm \
-            -v "${GITHUB_WORKSPACE}/out/global:/app/out/global" \
-            -v "${GITHUB_WORKSPACE}/out/${ticker}:/app/out/${ticker}" \
+            -v "${GITHUB_WORKSPACE}/out:/app/out" \
             -e OPENCODE_API_KEY \
             -e OPENROUTER_API_KEY \
             -e FRED_API_KEY \
             -e HEDGEFUND_QUICK_MODEL \
             -e HEDGEFUND_DEEP_MODEL \
             -e HEDGEFUND_EPIC_MODEL \
-            -e MACRO_CACHE_DAYS \
+            -e CACHE_DAYS \
             -e OPENCODE_DISABLE_DEFAULT_PLUGINS=1 \
             -e OPENCODE_PURE=1 \
             "${image}" \
@@ -141,19 +143,19 @@ jobs:
             --risk-rounds '${{ inputs.risk_rounds }}'
           test -s "out/${ticker}/final-report.md"
 
-      - name: Save global macro cache
+      - name: Save research cache
         if: success() && steps.research.outcome == 'success'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          path: out/global
-          key: hedgefund-macro-global-${{ steps.utc.outputs.date }}
+          path: out
+          key: hedgefund-research-${{ steps.utc.outputs.date }}-${{ steps.ticker.outputs.value }}
 
-      - name: Global macro cache note
-        if: always() && steps.macro_cache.outputs.cache-hit == 'true'
+      - name: Research cache note
+        if: always() && steps.cache.outputs.cache-hit == 'true'
         run: |
           {
-            echo "Restored \`out/global\` from Actions cache (MACRO_CACHE_DAYS=${{ steps.macro_cfg.outputs.cache_days }});"
-            echo "The app skips macro when file mtimes fall in that UTC-day window."
+            echo "Restored \`out\` from Actions cache (CACHE_DAYS=${{ steps.cache_cfg.outputs.cache_days }});"
+            echo "The app skips any report whose mtime falls in that UTC-day window."
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Publish summary

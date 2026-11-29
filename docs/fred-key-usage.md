@@ -86,7 +86,7 @@ if macro_data_text:
 
 Path: `out/global/macro_data.txt`.
 
-`run_global_news_summarizer` skips the whole fetch (including FRED) when `out/global/news_global_summary.md` was written on one of the last `MACRO_CACHE_DAYS` UTC dates, including today. The default is 1, so only today's UTC date is reused and a file from the previous UTC date is fetched again even if it is only a few hours old. Set the variable to `7` or any positive integer to widen that calendar-day window. The same check applies to `out/global/macro_web_research.md`.
+`run_global_news_summarizer` skips the whole fetch (including FRED) when `out/global/news_global_summary.md` was written on one of the last `CACHE_DAYS` UTC dates, including today. The default is 1, so only today's UTC date is reused and a file from the previous UTC date is fetched again even if it is only a few hours old. Set the variable to `7` or any positive integer to widen that calendar-day window. The same check applies to `out/global/macro_web_research.md`. The same UTC-day freshness rule (`cache_days` in `config.py`) now applies to every phase's output files — analyst reports, debate rounds, the trader plan, risk rounds, and the final decision — so a re-run only regenerates what has gone stale.
 
 ## 4. How FRED data is consumed
 

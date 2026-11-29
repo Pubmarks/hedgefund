@@ -93,6 +93,18 @@ def utc_today() -> date:
     return datetime.now(timezone.utc).date()
 
 
+def written_within_utc_days(path: Path, days: int) -> bool:
+    """True when the file's mtime falls on one of the last `days` UTC dates, including today.
+
+    Counted as calendar dates, not elapsed hours. `days=1` matches only today's
+    UTC date, so a file from late yesterday is outside the window.
+    """
+    if not path.exists():
+        return False
+    written = datetime.fromtimestamp(path.stat().st_mtime, tz=timezone.utc).date()
+    return 0 <= (utc_today() - written).days < days
+
+
 def _build_system(system_prompt: str) -> str:
     policy = _policy()
     parts = [f"Current date: {utc_today().isoformat()}", system_prompt, policy]
@@ -659,4 +671,5 @@ __all__ = [
     "read_report",
     "write_report",
     "utc_today",
+    "written_within_utc_days",
 ]
