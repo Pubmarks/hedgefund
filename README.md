@@ -50,7 +50,7 @@ For more control, open your fork’s **Settings → Secrets and variables → Ac
 | `OPENCODE_API_KEY`   | Auth for OpenCode; required only for premium models      |
 | `OPENROUTER_API_KEY` | Auth for OpenRouter; required only for premium models |
 | `FRED_API_KEY`       | Macro data from FRED; set this for fuller news/macro analyst reports    |
-| `RESEARCH_DATA_TOKEN` | Token with **Contents: read and write** on `Pubmarks/.github`; lets the workflow restore and publish reports under `research/` |
+| `RESEARCH_DATA_TOKEN` | Token with **Contents: read and write** on `Pubmarks/.github`; the workflow commits only `final-report.md` to `research/YYYY/MM/DD/<TICKER>-report.md` |
 
 
 **Variables** (non-secret model config, OpenCode `provider/model` format):
@@ -66,11 +66,11 @@ For more control, open your fork’s **Settings → Secrets and variables → Ac
 
 After saving, re-run **Ticker research**. The workflow injects these into the container automatically, no code or image changes needed.
 
-**Research data persistence.** Before each run the workflow clones `Pubmarks/.github` and copies `research/` into the pipeline's `out/` directory; after a successful run it commits the results back under `research/`. A report is reused only when its embedded `as-of` date is within `CACHE_DAYS` UTC day(s) of the run, so a same-day re-run skips all LLM work and a later run regenerates what has gone stale — the same rule as local runs.
+**Research cache.** The workflow restores and saves `out/` with GitHub Actions cache. A report is reused only when its embedded `as-of` date is within `CACHE_DAYS` UTC day(s) of the run, so a same-day re-run skips all LLM work and a later run regenerates what has gone stale — the same rule as local runs.
+
+**Published reports.** After a successful run, only `out/<TICKER>/final-report.md` is committed to `Pubmarks/.github` at `research/<year>/<month>/<day>/<TICKER>-report.md`. The workflow does not read that repo back into the pipeline.
 
 ## Advanced
-
-
 
 ### Run locally
 
