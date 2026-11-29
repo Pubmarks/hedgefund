@@ -38,6 +38,9 @@ permissions:
   contents: read
   packages: read
 
+env:
+  REGISTRY: ghcr.io
+
 jobs:
   research:
     name: Research ${{ inputs.ticker }}
@@ -45,9 +48,6 @@ jobs:
     timeout-minutes: 30
 
     steps:
-      - name: Install podman
-        run: sudo apt-get update && sudo apt-get install -y podman
-
       - name: Normalize ticker
         id: ticker
         run: |
@@ -60,25 +60,23 @@ jobs:
           echo "value=$ticker" >> "$GITHUB_OUTPUT"
           echo "Researching ticker: $ticker"
 
-      - name: Image name
-        id: image
-        run: |
-          name="$(echo '${{ github.repository }}' | tr '[:upper:]' '[:lower:]')"
-          tag='${{ inputs.image_tag }}'
-          tag="$(printf '%s' "$tag" | tr -d '[:space:]')"
-          if [ -z "$tag" ]; then
-            tag=latest
-          fi
-          echo "ref=ghcr.io/${name}:${tag}" >> "$GITHUB_OUTPUT"
-          echo "Using image: ghcr.io/${name}:${tag}"
+      - name: Image metadata
+        id: meta
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
+        with:
+          images: ${{ env.REGISTRY }}/${{ github.repository }}
+          tags: |
+            type=raw,value=${{ inputs.image_tag }}
 
       - name: Log in to GitHub Container Registry
-        run: |
-          echo "${{ secrets.GITHUB_TOKEN }}" \
-            | podman login ghcr.io -u "${{ github.actor }}" --password-stdin
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Pull image
-        run: podman pull "${{ steps.image.outputs.ref }}"
+      - name: Pull research image
+        run: docker pull ${{ steps.meta.outputs.tags }}
 
       - name: UTC calendar date
         id: utc
@@ -97,17 +95,20 @@ jobs:
           echo "cache_days=$days" >> "$GITHUB_OUTPUT"
           echo "MACRO_CACHE_DAYS=$days"
 
-      # Try today's UTC key first. When MACRO_CACHE_DAYS=1, stop there; when >1,
-      # fall back to the newest hedgefund-macro-global-* blob and let the app
-      # gate on file mtimes (_written_within_utc_days). One step: step ids must
-      # be unique even when if conditions are mutually exclusive.
       - name: Restore global macro cache
         id: macro_cache
-        uses: actions/cache/restore@v6
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: out/global
           key: hedgefund-macro-global-${{ steps.utc.outputs.date }}
+          # Prefix fallback only when the window is wider than today.
           restore-keys: ${{ steps.macro_cfg.outputs.cache_days != '1' && 'hedgefund-macro-global-' || '' }}
+
+      - name: Prepare report directories
+        run: |
+          ticker='${{ steps.ticker.outputs.value }}'
+          mkdir -p "${GITHUB_WORKSPACE}/out/global" "${GITHUB_WORKSPACE}/out/${ticker}"
+          sudo chown -R 10001:10001 "${GITHUB_WORKSPACE}/out/global" "${GITHUB_WORKSPACE}/out/${ticker}"
 
       - name: Run research
         id: research
@@ -118,17 +119,13 @@ jobs:
           HEDGEFUND_QUICK_MODEL: ${{ vars.HEDGEFUND_QUICK_MODEL }}
           HEDGEFUND_DEEP_MODEL: ${{ vars.HEDGEFUND_DEEP_MODEL }}
           HEDGEFUND_EPIC_MODEL: ${{ vars.HEDGEFUND_EPIC_MODEL }}
-          MACRO_CACHE_DAYS: ${{ vars.MACRO_CACHE_DAYS }}
+          MACRO_CACHE_DAYS: ${{ steps.macro_cfg.outputs.cache_days }}
         run: |
-          set -euo pipefail
-          ticker="${{ steps.ticker.outputs.value }}"
-          image="${{ steps.image.outputs.ref }}"
-          mkdir -p out out/global
-          # Rootless podman remaps uids, so bind-mounting ./out as /out often
-          # Permission-denies writes from USER app (10001). Write inside the
-          # container instead, then copy the file out. Seed /app/out/global from
-          # the runner cache so MACRO_CACHE_DAYS applies across workflow runs.
-          cid="$(podman create \
+          ticker='${{ steps.ticker.outputs.value }}'
+          image='${{ steps.meta.outputs.tags }}'
+          docker run --rm \
+            -v "${GITHUB_WORKSPACE}/out/global:/app/out/global" \
+            -v "${GITHUB_WORKSPACE}/out/${ticker}:/app/out/${ticker}" \
             -e OPENCODE_API_KEY \
             -e OPENROUTER_API_KEY \
             -e FRED_API_KEY \
@@ -141,19 +138,12 @@ jobs:
             "${image}" \
             "${ticker}" \
             --debate-rounds '${{ inputs.debate_rounds }}' \
-            --risk-rounds '${{ inputs.risk_rounds }}')"
-          trap 'podman rm -f "${cid}" >/dev/null 2>&1 || true' EXIT
-          if [ -n "$(ls -A out/global 2>/dev/null)" ]; then
-            podman cp out/global/. "${cid}:/app/out/global/"
-          fi
-          podman start -a "${cid}"
-          podman cp "${cid}:/app/out/global/." out/global/
-          mkdir -p "out/${ticker}"
-          podman cp "${cid}:/app/out/${ticker}/." "out/${ticker}/"
+            --risk-rounds '${{ inputs.risk_rounds }}'
+          test -s "out/${ticker}/final-report.md"
 
       - name: Save global macro cache
         if: success() && steps.research.outcome == 'success'
-        uses: actions/cache/save@v6
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: out/global
           key: hedgefund-macro-global-${{ steps.utc.outputs.date }}
@@ -161,8 +151,10 @@ jobs:
       - name: Global macro cache note
         if: always() && steps.macro_cache.outputs.cache-hit == 'true'
         run: |
-          echo "Restored \`out/global\` from Actions cache (MACRO_CACHE_DAYS=${{ steps.macro_cfg.outputs.cache_days }}); the app skips macro when file mtimes fall in that UTC-day window." \
-            >> "$GITHUB_STEP_SUMMARY"
+          {
+            echo "Restored \`out/global\` from Actions cache (MACRO_CACHE_DAYS=${{ steps.macro_cfg.outputs.cache_days }});"
+            echo "The app skips macro when file mtimes fall in that UTC-day window."
+          } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Publish summary
         run: |
@@ -179,7 +171,7 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload research artifact
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ticker-${{ steps.ticker.outputs.value }}
           path: out/${{ steps.ticker.outputs.value }}/
