@@ -4,7 +4,7 @@ from __future__ import annotations
 import asyncio
 from pathlib import Path
 
-from agent import written_within_utc_days
+from agent import report_written_within_utc_days
 from agents.analysts import (
     run_fundamentals_analyst,
     run_global_news_summarizer,
@@ -38,7 +38,7 @@ async def run_phase1(ticker: str, cfg: Config) -> dict[str, Path]:
     ]
     pending_keys, pending_coros, skipped = [], [], {}
     for key, path, make_coro in specs:
-        if written_within_utc_days(path, cfg.cache_days):
+        if report_written_within_utc_days(path, cfg.cache_days):
             skipped[key] = path
         else:
             pending_keys.append(key)

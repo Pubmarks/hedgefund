@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from agent import read_report, written_within_utc_days
+from agent import read_report, report_written_within_utc_days
 from agents.managers import run_research_manager
 from agents.researchers import run_bear_researcher, run_bull_researcher
 from config import Config
@@ -31,7 +31,7 @@ async def run_phase2(
         bull_path = debate_dir / f"round-{round_n:02d}-bull.md"
         bear_path = debate_dir / f"round-{round_n:02d}-bear.md"
 
-        if not written_within_utc_days(bull_path, cfg.cache_days):
+        if not report_written_within_utc_days(bull_path, cfg.cache_days):
             await run_bull_researcher(
                 ticker=ticker,
                 out_path=bull_path,
@@ -46,7 +46,7 @@ async def run_phase2(
         last_bull = read_report(bull_path)
         debate_history += f"\n{last_bull}"
 
-        if not written_within_utc_days(bear_path, cfg.cache_days):
+        if not report_written_within_utc_days(bear_path, cfg.cache_days):
             await run_bear_researcher(
                 ticker=ticker,
                 out_path=bear_path,
@@ -62,7 +62,7 @@ async def run_phase2(
         debate_history += f"\n{last_bear}"
 
     debate_path = cfg.reports_dir / ticker / "debate.md"
-    if not written_within_utc_days(debate_path, cfg.cache_days):
+    if not report_written_within_utc_days(debate_path, cfg.cache_days):
         await run_research_manager(
             ticker=ticker,
             out_path=debate_path,
