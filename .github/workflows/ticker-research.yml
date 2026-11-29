@@ -41,7 +41,7 @@ jobs:
   research:
     name: Research ${{ inputs.ticker }}
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 30
 
     steps:
       - name: Install podman
@@ -128,7 +128,7 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload research artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: ticker-${{ steps.ticker.outputs.value }}
           path: out/${{ steps.ticker.outputs.value }}/

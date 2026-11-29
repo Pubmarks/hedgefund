@@ -6,15 +6,15 @@ from the ``tools`` library (see AGENT.md) rather than MCP.
 from __future__ import annotations
 
 import json
-from datetime import date, timedelta
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-from agent import RATING_INSTRUCTION, instrument_context, read_report, run_agent, write_report
+from agent import RATING_INSTRUCTION, instrument_context, read_report, run_agent, utc_today, write_report
 from config import Config
 
 _NO_TITLE_INSTRUCTION = (
     "\n\nOutput format: Do NOT include a top-level `#` title or a date/metadata block. "
-    "The document title and trade date are added by the system. "
+    "The document title is added by the system. "
     "Begin your response directly with your first `##` section."
 )
 
@@ -177,8 +177,12 @@ def _extract_all(result: dict) -> dict[str, str]:
     return out
 
 
-def _ohlcv_start(trade_date: str, years: int) -> str:
-    d = date.fromisoformat(trade_date)
+def _as_of_date() -> str:
+    return utc_today().isoformat()
+
+
+def _ohlcv_start(years: int) -> str:
+    d = utc_today()
     try:
         start = d.replace(year=d.year - years)
     except ValueError:
@@ -186,9 +190,8 @@ def _ohlcv_start(trade_date: str, years: int) -> str:
     return start.isoformat()
 
 
-def _news_start(trade_date: str, days: int) -> str:
-    d = date.fromisoformat(trade_date)
-    return (d - timedelta(days=days)).isoformat()
+def _news_start(days: int) -> str:
+    return (utc_today() - timedelta(days=days)).isoformat()
 
 
 def _read_articles(pages_dir: Path) -> str:
@@ -209,27 +212,28 @@ def _read_articles(pages_dir: Path) -> str:
 # Agent runners
 # ---------------------------------------------------------------------------
 
-async def run_market_analyst(ticker: str, trade_date: str, cfg: Config) -> Path:
+async def run_market_analyst(ticker: str, cfg: Config) -> Path:
     from tools.indicators import fetch_indicators
     from tools.vwap import fetch_vwap
 
     out_path = cfg.reports_dir / ticker / "market.md"
-    ohlcv_start = _ohlcv_start(trade_date, cfg.ohlcv_years)
+    as_of = _as_of_date()
+    ohlcv_start = _ohlcv_start(cfg.ohlcv_years)
 
     indicators_result = fetch_indicators(
         symbol=ticker,
         indicators=["close_50_sma", "close_200_sma", "close_10_ema",
                      "rsi", "macd", "macdh", "boll", "atr"],
-        curr_date=trade_date,
+        curr_date=as_of,
         lookback=30,
     )
-    vwap_result = fetch_vwap(symbol=ticker, start=ohlcv_start, end=trade_date)
+    vwap_result = fetch_vwap(symbol=ticker, start=ohlcv_start, end=as_of)
 
     indicators = _extract_content(indicators_result, "indicators.txt")
     vwap = _extract_content(vwap_result, "vwap.csv")
 
     prompt = (
-        f"Current date: {trade_date}. {instrument_context(ticker)}\n\n"
+        f"{instrument_context(ticker)}\n\n"
         f"## Technical Indicators\n{indicators}\n\n"
         f"## VWAP (daily bars, cumulative from {ohlcv_start})\n{vwap}\n\n"
         f"{RATING_INSTRUCTION}"
@@ -241,18 +245,18 @@ async def run_market_analyst(ticker: str, trade_date: str, cfg: Config) -> Path:
         model=cfg.quick_model,
         name="market-analyst",
     )
-    write_report(out_path, "Market Technical Analysis", ticker, trade_date, content)
+    write_report(out_path, "Market Technical Analysis", ticker, content)
     return out_path
 
 
-async def run_social_analyst(ticker: str, trade_date: str, cfg: Config) -> Path:
+async def run_social_analyst(ticker: str, cfg: Config) -> Path:
     from tools.news import fetch_news
 
     out_path = cfg.reports_dir / ticker / "sentiment.md"
-    news_start = _news_start(trade_date, cfg.news_lookback_days)
+    news_start = _news_start(cfg.news_lookback_days)
 
     news_result = fetch_news(
-        ticker=ticker, start=news_start, end=trade_date, include_pages=True,
+        ticker=ticker, start=news_start, end=_as_of_date(), include_pages=True,
     )
     arts = _extract_all(news_result)
     news_company = arts.get("news_company.txt", "")
@@ -266,7 +270,7 @@ async def run_social_analyst(ticker: str, trade_date: str, cfg: Config) -> Path:
     articles = _read_articles(pages_dir)
 
     prompt = (
-        f"Current date: {trade_date}. {instrument_context(ticker)}\n\n"
+        f"{instrument_context(ticker)}\n\n"
         f"## Company News\n{news_company}\n\n"
         f"## Article Bodies\n{articles}\n\n"
         f"Focus only on company-specific news and sentiment.\n"
@@ -282,20 +286,20 @@ async def run_social_analyst(ticker: str, trade_date: str, cfg: Config) -> Path:
         model=cfg.quick_model,
         name="social-analyst",
     )
-    write_report(out_path, "Social Sentiment Analysis", ticker, trade_date, content)
+    write_report(out_path, "Social Sentiment Analysis", ticker, content)
     return out_path
 
 
-async def run_news_analyst(ticker: str, trade_date: str, cfg: Config) -> Path:
+async def run_news_analyst(ticker: str, cfg: Config) -> Path:
     from tools.insider import fetch_insider
     from tools.news import fetch_news
 
     out_path = cfg.reports_dir / ticker / "news.md"
     global_dir = cfg.reports_dir / "global"
-    news_start = _news_start(trade_date, cfg.news_lookback_days)
+    news_start = _news_start(cfg.news_lookback_days)
 
     news_result = fetch_news(
-        ticker=ticker, start=news_start, end=trade_date, include_pages=False,
+        ticker=ticker, start=news_start, end=_as_of_date(), include_pages=False,
     )
     insider_result = fetch_insider(ticker)
 
@@ -306,7 +310,7 @@ async def run_news_analyst(ticker: str, trade_date: str, cfg: Config) -> Path:
     macro_web = read_report(global_dir / "macro_web_research.md")
 
     prompt = (
-        f"Current date: {trade_date}. {instrument_context(ticker)}\n\n"
+        f"{instrument_context(ticker)}\n\n"
         f"## Company News\n{news_company}\n\n"
         f"## Insider Transactions\n{insider}\n\n"
         f"## Global Macro Summary\n{global_summary}\n\n"
@@ -325,22 +329,23 @@ async def run_news_analyst(ticker: str, trade_date: str, cfg: Config) -> Path:
         model=cfg.quick_model,
         name="news-analyst",
     )
-    write_report(out_path, "News & Macro Analysis", ticker, trade_date, content)
+    write_report(out_path, "News & Macro Analysis", ticker, content)
     return out_path
 
 
-async def run_fundamentals_analyst(ticker: str, trade_date: str, cfg: Config) -> Path:
+async def run_fundamentals_analyst(ticker: str, cfg: Config) -> Path:
     from tools.avgpe import fetch_avgpe
     from tools.fundamentals import fetch_fundamentals
     from tools.insider import fetch_insider
     from tools.statement import fetch_statement
 
     out_path = cfg.reports_dir / ticker / "fundamentals.md"
+    as_of = _as_of_date()
 
     fundamentals_result = fetch_fundamentals(ticker)
-    bs_result = fetch_statement(ticker, "balance_sheet", "quarterly", trade_date)
-    cf_result = fetch_statement(ticker, "cashflow", "quarterly", trade_date)
-    inc_result = fetch_statement(ticker, "income", "quarterly", trade_date)
+    bs_result = fetch_statement(ticker, "balance_sheet", "quarterly", as_of)
+    cf_result = fetch_statement(ticker, "cashflow", "quarterly", as_of)
+    inc_result = fetch_statement(ticker, "income", "quarterly", as_of)
     insider_result = fetch_insider(ticker)
     avgpe_result = fetch_avgpe(ticker)
 
@@ -356,7 +361,7 @@ async def run_fundamentals_analyst(ticker: str, trade_date: str, cfg: Config) ->
         avgpe = f"{avgpe}\n\n{avgpe_10}" if avgpe else avgpe_10
 
     prompt = (
-        f"Current date: {trade_date}. {instrument_context(ticker)}\n\n"
+        f"{instrument_context(ticker)}\n\n"
         f"## Fundamentals\n{fundamentals}\n\n"
         f"## Balance Sheet\n{balance_sheet}\n\n"
         f"## Cash Flow\n{cashflow}\n\n"
@@ -375,19 +380,19 @@ async def run_fundamentals_analyst(ticker: str, trade_date: str, cfg: Config) ->
         model=cfg.quick_model,
         name="fundamentals-analyst",
     )
-    write_report(out_path, "Fundamentals Analysis", ticker, trade_date, content)
+    write_report(out_path, "Fundamentals Analysis", ticker, content)
     return out_path
 
 
 def _file_is_fresh(path: Path, max_age_hours: float = 12.0) -> bool:
-    from datetime import datetime, timezone
     if not path.exists():
         return False
-    age = datetime.now(timezone.utc) - datetime.fromtimestamp(path.stat().st_mtime, tz=timezone.utc)
+    written = datetime.fromtimestamp(path.stat().st_mtime, tz=timezone.utc)
+    age = datetime.now(timezone.utc) - written
     return age.total_seconds() < max_age_hours * 3600
 
 
-async def run_global_news_summarizer(trade_date: str, cfg: Config) -> Path:
+async def run_global_news_summarizer(cfg: Config) -> Path:
     """Summarise global news + FRED macro into a single structured file.
 
     Skips if the summary is already fresh (within 12 hours).
@@ -402,8 +407,9 @@ async def run_global_news_summarizer(trade_date: str, cfg: Config) -> Path:
     from tools.global_news import fetch_global_news
     from tools.macro import fetch_macro_data
 
-    gn_result = fetch_global_news(curr_date=trade_date, lookback=cfg.news_lookback_days)
-    macro_result = fetch_macro_data(curr_date=trade_date)
+    as_of = _as_of_date()
+    gn_result = fetch_global_news(curr_date=as_of, lookback=cfg.news_lookback_days)
+    macro_result = fetch_macro_data(curr_date=as_of)
 
     gn_arts = _extract_all(gn_result)
     news_index = ""
@@ -426,7 +432,6 @@ async def run_global_news_summarizer(trade_date: str, cfg: Config) -> Path:
     articles_text = _read_articles(pages_dir)
 
     prompt = (
-        f"Current date: {trade_date}.\n\n"
         f"## News Index\n{news_index}\n\n"
         f"## Macro Data (FRED)\n{macro_data_text}\n\n"
         f"## Article Bodies\n{articles_text}\n\n"
@@ -454,14 +459,13 @@ async def run_global_news_summarizer(trade_date: str, cfg: Config) -> Path:
     return summary_path
 
 
-async def run_macro_web_researcher(trade_date: str, cfg: Config) -> Path:
+async def run_macro_web_researcher(cfg: Config) -> Path:
     """Fetch live macro data points via WebSearch/WebFetch and cache for the day."""
     out_path = cfg.reports_dir / "global" / "macro_web_research.md"
     if _file_is_fresh(out_path):
         return out_path
 
     prompt = (
-        f"Current date: {trade_date}.\n\n"
         f"Search for the latest values for each of the following macro data points.\n"
         f"Use targeted WebSearch and WebFetch queries — prefer Reuters, FT, Bloomberg, WSJ,"
         f" Fed.gov, ECB.europa.eu, BLS.gov as sources.\n\n"

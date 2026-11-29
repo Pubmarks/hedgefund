@@ -17,6 +17,8 @@ import agents.managers
 import agents.researchers
 import agents.risk
 import agents.trader
+from agent import utc_today
+from agents.analysts import _ohlcv_start
 from config import Config, default_config
 from memory.log import MemoryLog
 from pipeline import research
@@ -57,7 +59,8 @@ def _tool_patches(flow: _Flow) -> list:
 
     def fetch_vwap(**kwargs):
         flow.hit("vwap")
-        assert kwargs.get("start") == "2021-11-29", kwargs
+        assert kwargs.get("start") == _ohlcv_start(5), kwargs
+        assert kwargs.get("end") == utc_today().isoformat(), kwargs
         return _artifact("vwap.csv", "date,vwap\n2026-11-28,101.5")
 
     def fetch_ohlcv(*args, **kwargs):
@@ -86,8 +89,9 @@ def _tool_patches(flow: _Flow) -> list:
         flow.hit("fundamentals")
         return _artifact("fundamentals.txt", "P/E 30")
 
-    def fetch_statement(ticker, kind, freq, trade_date):
+    def fetch_statement(ticker, kind, freq, curr_date):
         flow.hit(f"statement:{kind}")
+        assert curr_date == utc_today().isoformat(), curr_date
         return _artifact(f"{kind}.csv", f"{kind},1")
 
     def fetch_avgpe(ticker):
@@ -199,10 +203,11 @@ def test_research_flow_writes_reports_and_reuses_them(tmp_path: Path, monkeypatc
     for item in patches:
         item.start()
     try:
-        rating = asyncio.run(research("SHOP.TO", "2026-11-29", cfg))
+        logged_on = utc_today().isoformat()
+        rating = asyncio.run(research("SHOP.TO", cfg))
         calls_after_first = len(flow.agent_calls)
         tools_after_first = dict(flow.tools)
-        rating_again = asyncio.run(research("SHOP.TO", "2026-11-29", cfg))
+        rating_again = asyncio.run(research("SHOP.TO", cfg))
     finally:
         for item in patches:
             item.stop()
@@ -277,7 +282,7 @@ def test_research_flow_writes_reports_and_reuses_them(tmp_path: Path, monkeypatc
     assert flow.tools == tools_after_first
 
     memory = cfg.memory_log_path.read_text(encoding="utf-8")
-    assert memory.count("[2026-11-29 | SHOP.TO | Buy | pending]") == 1
+    assert memory.count(f"[{logged_on} | SHOP.TO | Buy | pending]") == 1
     parsed = MemoryLog(cfg.memory_log_path).load_entries()
     assert len(parsed) == 1
     assert parsed[0]["rating"] == "Buy"

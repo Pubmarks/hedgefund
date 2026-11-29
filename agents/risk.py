@@ -9,7 +9,6 @@ from config import Config
 
 async def run_aggressive_analyst(
     ticker: str,
-    trade_date: str,
     out_path: Path,
     trader_decision: str,
     market_report: str,
@@ -61,13 +60,12 @@ async def run_aggressive_analyst(
         name="aggressive-risk",
     )
     round_n = int(out_path.stem.split("-")[1])
-    write_report(out_path, f"Aggressive Risk Analyst — Round {round_n}", ticker, trade_date, content)
+    write_report(out_path, f"Aggressive Risk Analyst — Round {round_n}", ticker, content)
     return out_path
 
 
 async def run_conservative_analyst(
     ticker: str,
-    trade_date: str,
     out_path: Path,
     trader_decision: str,
     market_report: str,
@@ -119,13 +117,12 @@ async def run_conservative_analyst(
         name="conservative-risk",
     )
     round_n = int(out_path.stem.split("-")[1])
-    write_report(out_path, f"Conservative Risk Analyst — Round {round_n}", ticker, trade_date, content)
+    write_report(out_path, f"Conservative Risk Analyst — Round {round_n}", ticker, content)
     return out_path
 
 
 async def run_neutral_analyst(
     ticker: str,
-    trade_date: str,
     out_path: Path,
     trader_decision: str,
     market_report: str,
@@ -175,5 +172,5 @@ async def run_neutral_analyst(
         name="neutral-risk",
     )
     round_n = int(out_path.stem.split("-")[1])
-    write_report(out_path, f"Neutral Risk Analyst — Round {round_n}", ticker, trade_date, content)
+    write_report(out_path, f"Neutral Risk Analyst — Round {round_n}", ticker, content)
     return out_path

@@ -83,7 +83,6 @@ uv run --frozen python main.py AAPL
 Useful flags:
 
 ```bash
-uv run --frozen python main.py AAPL -d 2024-06-01          # trade date
 uv run --frozen python main.py AAPL -o summary.md          # custom output path
 uv run --frozen python main.py AAPL --debate-rounds 2      # bull/bear rounds
 uv run --frozen python main.py AAPL --risk-rounds 2        # risk discussion rounds

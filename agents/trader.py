@@ -9,7 +9,6 @@ from config import Config
 
 async def run_trader(
     ticker: str,
-    trade_date: str,
     out_path: Path,
     investment_plan: str,
     cfg: Config,
@@ -43,5 +42,5 @@ async def run_trader(
         model=cfg.deep_model,
         name="trader",
     )
-    write_report(out_path, "Trader Proposal", ticker, trade_date, content)
+    write_report(out_path, "Trader Proposal", ticker, content)
     return out_path

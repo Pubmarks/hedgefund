@@ -49,7 +49,7 @@ def _combine_reports(ticker: str, cfg: Config) -> None:
     out.write_text(md_text, encoding="utf-8")
 
 
-async def research(ticker: str, trade_date: str, cfg: Config | None = None) -> str:
+async def research(ticker: str, cfg: Config | None = None) -> str:
     """Full pipeline for one ticker. Returns the final rating string."""
     if cfg is None:
         cfg = default_config()
@@ -62,18 +62,17 @@ async def research(ticker: str, trade_date: str, cfg: Config | None = None) -> s
     past_context = memory.get_past_context(ticker)
 
     # Phase 1: parallel analyst fan-out
-    report_paths = await run_phase1(ticker, trade_date, cfg)
+    report_paths = await run_phase1(ticker, cfg)
 
     # Phase 2: bull/bear debate -> research manager synthesis
-    debate_path = await run_phase2(ticker, trade_date, report_paths, cfg)
+    debate_path = await run_phase2(ticker, report_paths, cfg)
 
     # Phase 3: trader decision
-    trader_plan_path = await run_phase3(ticker, trade_date, debate_path, cfg)
+    trader_plan_path = await run_phase3(ticker, debate_path, cfg)
 
     # Phase 4: parallel risk positions -> portfolio manager final decision
     final_decision_path = await run_phase4(
         ticker=ticker,
-        trade_date=trade_date,
         report_paths=report_paths,
         trader_plan_path=trader_plan_path,
         investment_plan_path=debate_path,
@@ -84,7 +83,7 @@ async def research(ticker: str, trade_date: str, cfg: Config | None = None) -> s
     final_decision = final_decision_path.read_text(encoding="utf-8")
 
     # Store pending decision for deferred reflection
-    memory.store_decision(ticker, trade_date, final_decision)
+    memory.store_decision(ticker, final_decision)
 
     # Stitch all individual reports into final-report.md
     _combine_reports(ticker, cfg)

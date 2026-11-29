@@ -16,7 +16,6 @@ import argparse
 import asyncio
 import os
 import sys
-from datetime import date
 from pathlib import Path
 
 from config import REPO_ROOT, default_config
@@ -33,12 +32,6 @@ def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument(
         "ticker",
         help="Stock ticker symbol (e.g. AAPL)",
-    )
-    parser.add_argument(
-        "-d",
-        "--date",
-        default=None,
-        help="Trade date YYYY-MM-DD (default: today)",
     )
     parser.add_argument(
         "-o",
@@ -72,9 +65,7 @@ async def main(argv: list[str] | None = None) -> None:
     cfg.max_debate_rounds = args.debate_rounds
     cfg.max_risk_discuss_rounds = args.risk_rounds
 
-    trade_date = args.date or date.today().isoformat()
-
-    rating = await research(ticker, trade_date, cfg)
+    rating = await research(ticker, cfg)
 
     final_report = cfg.reports_dir / ticker / "final-report.md"
     if args.output:

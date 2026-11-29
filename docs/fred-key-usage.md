@@ -29,8 +29,10 @@ It reaches the process from:
 ```python
 from tools.macro import fetch_macro_data
 
-macro_result = fetch_macro_data(curr_date=trade_date)
+macro_result = fetch_macro_data(curr_date=utc_today().isoformat())
 ```
+
+`curr_date` is the current UTC calendar date from `utc_today()` in `agent.py`, formatted `YYYY-MM-DD`. The same date is what agent prompts and report headers use.
 
 **Tool wrapper** (`tools/tools/macro.py` in the installed package):
 
