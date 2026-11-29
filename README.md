@@ -60,7 +60,7 @@ For more control, open your fork’s **Settings → Secrets and variables → Ac
 | `HEDGEFUND_QUICK_MODEL` | Fast / lighter reasoning | `opencode/big-pickle` |
 | `HEDGEFUND_DEEP_MODEL`  | Deeper analysis          | `opencode/big-pickle` |
 | `HEDGEFUND_EPIC_MODEL`  | Highest-stakes reasoning | `opencode/big-pickle` |
-| `MACRO_CACHE_DAYS` | UTC dates to reuse global macro files, including today | `1` |
+| `CACHE_DAYS` | UTC dates a cached report stays fresh, including today | `1` |
 
 
 After saving, re-run **Ticker research**. The workflow injects these into the container automatically, no code or image changes needed.
@@ -89,7 +89,7 @@ uv run --frozen python main.py AAPL --debate-rounds 2      # bull/bear rounds
 uv run --frozen python main.py AAPL --risk-rounds 2        # risk discussion rounds
 ```
 
-The report lands at `out/<TICKER>/final-report.md` (plus per-agent markdown under that folder). Model tiers and keys use the same env vars as Actions (`HEDGEFUND_*_MODEL`, `OPENCODE_API_KEY`, `FRED_API_KEY`); set them in `.env` or your shell. Leave `OPENCODE_SERVER_URL` unset unless you want an external `opencode serve`.
+The report lands at `out/<TICKER>/final-report.md` (plus per-agent markdown under that folder). Model tiers and keys use the same env vars as Actions (`HEDGEFUND_*_MODEL`, `OPENCODE_API_KEY` / `OPENROUTER_API_KEY`, `FRED_API_KEY`); set them in `.env` or your shell. Requires the OpenCode CLI on `PATH` (`curl -fsSL https://opencode.ai/v2/install | bash`).
 
 ### Develop further
 

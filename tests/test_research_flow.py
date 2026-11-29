@@ -19,8 +19,8 @@ import agents.managers
 import agents.researchers
 import agents.risk
 import agents.trader
-from agent import utc_today
-from agents.analysts import _ohlcv_start, _written_within_utc_days
+from agents.analysts import _ohlcv_start
+from agent import utc_today, written_within_utc_days
 from config import Config, default_config
 from memory.log import MemoryLog
 from pipeline import research
@@ -140,94 +140,65 @@ def _agent_patches(flow: _Flow) -> list:
     return [patch.object(mod, "run_agent", flow.run_agent) for mod in modules]
 
 
-class _FakeHealthResponse:
-    def raise_for_status(self) -> None:
-        return None
-
-
-class _FakeHealthClient:
-    seen: list[str] = []
-
-    def __init__(self, timeout: float = 10.0) -> None:
-        self.timeout = timeout
-
-    async def __aenter__(self):
-        return self
-
-    async def __aexit__(self, *exc):
-        return None
-
-    async def get(self, url: str):
-        self.seen.append(url)
-        return _FakeHealthResponse()
-
-
 def test_config_does_not_store_opencode_credentials() -> None:
     assert not hasattr(Config, "opencode_server_url")
     assert not hasattr(Config, "opencode_api_key")
     assert isinstance(default_config(), Config)
 
 
-def test_readiness_uses_server_url_from_the_environment(monkeypatch) -> None:
-    monkeypatch.setenv("OPENCODE_SERVER_URL", "http://127.0.0.1:4096")
-    _FakeHealthClient.seen = []
-    with patch("httpx.AsyncClient", _FakeHealthClient):
-        asyncio.run(agent.ensure_opencode_ready())
-    assert _FakeHealthClient.seen == ["http://127.0.0.1:4096/global/health"]
-
-
-def test_readiness_explicit_server_url_overrides_the_environment(monkeypatch) -> None:
-    monkeypatch.setenv("OPENCODE_SERVER_URL", "http://127.0.0.1:4096")
-    _FakeHealthClient.seen = []
-    with patch("httpx.AsyncClient", _FakeHealthClient):
-        asyncio.run(agent.ensure_opencode_ready(server_url="http://override:1"))
-    assert _FakeHealthClient.seen == ["http://override:1/global/health"]
-
-
-def test_readiness_without_a_server_url_checks_the_local_binary(monkeypatch) -> None:
-    monkeypatch.setenv("OPENCODE_SERVER_URL", "")
+def test_readiness_accepts_opencode_on_path() -> None:
     with patch("agent.shutil.which", return_value="/usr/local/bin/opencode") as which:
         asyncio.run(agent.ensure_opencode_ready())
     which.assert_called_once_with("opencode")
+
+
+def test_readiness_requires_opencode_on_path() -> None:
+    with patch("agent.shutil.which", return_value=None):
+        try:
+            asyncio.run(agent.ensure_opencode_ready())
+        except RuntimeError as exc:
+            assert "OpenCode CLI not found on PATH" in str(exc)
+            assert "opencode.ai/v2/install" in str(exc)
+        else:
+            raise AssertionError("expected RuntimeError when opencode is missing")
 
 
 def _stamp(path: Path, when: datetime) -> None:
     os.utime(path, (when.timestamp(), when.timestamp()))
 
 
-def test_macro_cache_counts_utc_dates(tmp_path: Path) -> None:
+def test_utc_day_freshness_window(tmp_path: Path) -> None:
     path = tmp_path / "news_global_summary.md"
     path.write_text("summary", encoding="utf-8")
     start_of_today = datetime.combine(utc_today(), time.min, tzinfo=timezone.utc)
 
     _stamp(path, start_of_today)
-    assert _written_within_utc_days(path, 1)
+    assert written_within_utc_days(path, 1)
     _stamp(path, start_of_today - timedelta(seconds=1))
-    assert not _written_within_utc_days(path, 1)
+    assert not written_within_utc_days(path, 1)
 
     _stamp(path, datetime.combine(utc_today() - timedelta(days=6), time.min, tzinfo=timezone.utc))
-    assert _written_within_utc_days(path, 7)
+    assert written_within_utc_days(path, 7)
     _stamp(path, datetime.combine(utc_today() - timedelta(days=7), time.min, tzinfo=timezone.utc))
-    assert not _written_within_utc_days(path, 7)
-    assert not _written_within_utc_days(tmp_path / "missing.md", 7)
+    assert not written_within_utc_days(path, 7)
+    assert not written_within_utc_days(tmp_path / "missing.md", 7)
 
 
-def test_macro_cache_days_comes_from_the_environment(monkeypatch) -> None:
-    monkeypatch.delenv("MACRO_CACHE_DAYS", raising=False)
-    assert default_config().macro_cache_days == 1
-    monkeypatch.setenv("MACRO_CACHE_DAYS", "7")
-    assert default_config().macro_cache_days == 7
-    monkeypatch.setenv("MACRO_CACHE_DAYS", "0")
+def test_cache_days_comes_from_the_environment(monkeypatch) -> None:
+    monkeypatch.delenv("CACHE_DAYS", raising=False)
+    assert default_config().cache_days == 1
+    monkeypatch.setenv("CACHE_DAYS", "7")
+    assert default_config().cache_days == 7
+    monkeypatch.setenv("CACHE_DAYS", "0")
     try:
         default_config()
     except ValueError as exc:
-        assert "MACRO_CACHE_DAYS" in str(exc)
+        assert "CACHE_DAYS" in str(exc)
     else:
         raise AssertionError("expected ValueError")
 
 
 def test_research_flow_writes_reports_and_reuses_them(tmp_path: Path, monkeypatch) -> None:
-    monkeypatch.delenv("OPENCODE_SERVER_URL", raising=False)
     flow = _Flow()
     cfg = default_config()
     cfg.reports_dir = tmp_path / "out"

@@ -4,6 +4,7 @@ from __future__ import annotations
 import asyncio
 from pathlib import Path
 
+from agent import written_within_utc_days
 from agents.analysts import (
     run_fundamentals_analyst,
     run_global_news_summarizer,
@@ -17,7 +18,7 @@ from config import Config
 
 async def run_phase1(ticker: str, cfg: Config) -> dict[str, Path]:
     """Run all four analysts in parallel. Returns paths keyed by report name."""
-    # Global context is reused for cfg.macro_cache_days UTC dates, including today.
+    # Global context is reused for cfg.cache_days UTC dates, including today.
     await asyncio.gather(
         run_global_news_summarizer(cfg),
         run_macro_web_researcher(cfg),
@@ -37,7 +38,7 @@ async def run_phase1(ticker: str, cfg: Config) -> dict[str, Path]:
     ]
     pending_keys, pending_coros, skipped = [], [], {}
     for key, path, make_coro in specs:
-        if path.exists():
+        if written_within_utc_days(path, cfg.cache_days):
             skipped[key] = path
         else:
             pending_keys.append(key)

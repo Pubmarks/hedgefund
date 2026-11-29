@@ -81,8 +81,8 @@ class Config:
     # News lookback in days (used by social/news analysts)
     news_lookback_days: int = 7
 
-    # How many UTC calendar dates, including today, to reuse global macro files.
-    macro_cache_days: int = 1
+    # How many UTC calendar dates, including today, a cached report stays fresh.
+    cache_days: int = 1
 
 
 def _env_positive_int(name: str, default: int) -> int:
@@ -103,5 +103,5 @@ def default_config() -> Config:
         quick_model=os.getenv("HEDGEFUND_QUICK_MODEL", DEFAULT_FREE_MODEL),
         deep_model=os.getenv("HEDGEFUND_DEEP_MODEL", DEFAULT_FREE_MODEL),
         epic_model=os.getenv("HEDGEFUND_EPIC_MODEL", DEFAULT_FREE_MODEL),
-        macro_cache_days=_env_positive_int("MACRO_CACHE_DAYS", 1),
+        cache_days=_env_positive_int("CACHE_DAYS", 1),
     )

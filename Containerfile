@@ -36,10 +36,9 @@ RUN groupadd --gid 10001 app \
     && apt-get update \
     && apt-get install -y --no-install-recommends curl ca-certificates tar \
     && rm -rf /var/lib/apt/lists/* \
-    && ARCH="$(uname -m | sed 's/x86_64/x64/;s/aarch64/arm64/')" \
-    && curl -fsSL "https://github.com/anomalyco/opencode/releases/latest/download/opencode-linux-${ARCH}.tar.gz" \
-      | tar -xz -C /usr/local/bin opencode \
-    && chmod 755 /usr/local/bin/opencode \
+    && curl -fsSL https://opencode.ai/v2/install | bash -s -- --no-modify-path \
+    && install -m 755 /root/.opencode/bin/opencode /usr/local/bin/opencode \
+    && rm -rf /root/.opencode \
     && opencode --version
 
 ENV PATH="/app/.venv/bin:/usr/local/bin:$PATH" \

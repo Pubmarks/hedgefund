@@ -9,7 +9,7 @@ from __future__ import annotations
 import asyncio
 from pathlib import Path
 
-from agent import read_report
+from agent import read_report, written_within_utc_days
 from agents.managers import run_portfolio_manager
 from agents.risk import (
     run_aggressive_analyst,
@@ -50,7 +50,7 @@ async def run_phase4(
         if round_n == 1:
             # Parallel: all three produce initial positions independently
             coros = []
-            if not agg_path.exists():
+            if not written_within_utc_days(agg_path, cfg.cache_days):
                 coros.append(run_aggressive_analyst(
                     ticker=ticker, out_path=agg_path,
                     trader_decision=trader_decision,
@@ -59,7 +59,7 @@ async def run_phase4(
                     history=history, last_conservative="", last_neutral="",
                     cfg=cfg,
                 ))
-            if not con_path.exists():
+            if not written_within_utc_days(con_path, cfg.cache_days):
                 coros.append(run_conservative_analyst(
                     ticker=ticker, out_path=con_path,
                     trader_decision=trader_decision,
@@ -68,7 +68,7 @@ async def run_phase4(
                     history=history, last_aggressive="", last_neutral="",
                     cfg=cfg,
                 ))
-            if not neu_path.exists():
+            if not written_within_utc_days(neu_path, cfg.cache_days):
                 coros.append(run_neutral_analyst(
                     ticker=ticker, out_path=neu_path,
                     trader_decision=trader_decision,
@@ -85,36 +85,39 @@ async def run_phase4(
             history += f"\n{last_agg}\n{last_con}\n{last_neu}"
         else:
             # Sequential cross-rebuttal for rounds > 1
-            await run_aggressive_analyst(
-                ticker=ticker, out_path=agg_path,
-                trader_decision=trader_decision,
-                market_report=market_report, sentiment_report=sentiment_report,
-                news_report=news_report, fundamentals_report=fundamentals_report,
-                history=history, last_conservative=last_con, last_neutral=last_neu,
-                cfg=cfg,
-            )
+            if not written_within_utc_days(agg_path, cfg.cache_days):
+                await run_aggressive_analyst(
+                    ticker=ticker, out_path=agg_path,
+                    trader_decision=trader_decision,
+                    market_report=market_report, sentiment_report=sentiment_report,
+                    news_report=news_report, fundamentals_report=fundamentals_report,
+                    history=history, last_conservative=last_con, last_neutral=last_neu,
+                    cfg=cfg,
+                )
             last_agg = read_report(agg_path)
             history += f"\n{last_agg}"
 
-            await run_conservative_analyst(
-                ticker=ticker, out_path=con_path,
-                trader_decision=trader_decision,
-                market_report=market_report, sentiment_report=sentiment_report,
-                news_report=news_report, fundamentals_report=fundamentals_report,
-                history=history, last_aggressive=last_agg, last_neutral=last_neu,
-                cfg=cfg,
-            )
+            if not written_within_utc_days(con_path, cfg.cache_days):
+                await run_conservative_analyst(
+                    ticker=ticker, out_path=con_path,
+                    trader_decision=trader_decision,
+                    market_report=market_report, sentiment_report=sentiment_report,
+                    news_report=news_report, fundamentals_report=fundamentals_report,
+                    history=history, last_aggressive=last_agg, last_neutral=last_neu,
+                    cfg=cfg,
+                )
             last_con = read_report(con_path)
             history += f"\n{last_con}"
 
-            await run_neutral_analyst(
-                ticker=ticker, out_path=neu_path,
-                trader_decision=trader_decision,
-                market_report=market_report, sentiment_report=sentiment_report,
-                news_report=news_report, fundamentals_report=fundamentals_report,
-                history=history, last_aggressive=last_agg, last_conservative=last_con,
-                cfg=cfg,
-            )
+            if not written_within_utc_days(neu_path, cfg.cache_days):
+                await run_neutral_analyst(
+                    ticker=ticker, out_path=neu_path,
+                    trader_decision=trader_decision,
+                    market_report=market_report, sentiment_report=sentiment_report,
+                    news_report=news_report, fundamentals_report=fundamentals_report,
+                    history=history, last_aggressive=last_agg, last_conservative=last_con,
+                    cfg=cfg,
+                )
             last_neu = read_report(neu_path)
             history += f"\n{last_neu}"
 
@@ -123,7 +126,7 @@ async def run_phase4(
     trader_plan = read_report(trader_plan_path)
 
     out_path = cfg.reports_dir / ticker / "final_trade_decision.md"
-    if not out_path.exists():
+    if not written_within_utc_days(out_path, cfg.cache_days):
         await run_portfolio_manager(
             ticker=ticker,
             out_path=out_path,

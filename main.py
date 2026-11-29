@@ -3,8 +3,7 @@
 Runs a full 4-phase analysis (analysts, debate, trader, risk) and writes
 the stitched result to a single markdown file.
 
-Defaults to subprocess ACP (`opencode acp`) via opencode-agent-sdk.
-Set OPENCODE_SERVER_URL to use an external `opencode serve`.
+Uses subprocess ACP (`opencode acp`) via opencode-agent-sdk.
 
 Run with uv:
     uv run --frozen python main.py AAPL
@@ -16,6 +15,7 @@ import argparse
 import asyncio
 import os
 import sys
+from datetime import datetime, timezone
 from pathlib import Path
 
 from config import REPO_ROOT, default_config
@@ -23,6 +23,11 @@ from pipeline import research
 
 # Prefer a local cache when running outside the container default (/data/cache).
 os.environ.setdefault("TOOLS_CACHE_DIR", str(REPO_ROOT / ".cache"))
+
+
+def _trace(message: str) -> None:
+    ts = datetime.now(timezone.utc).strftime("%H:%M:%S")
+    print(f"[trace {ts} UTC] {message}", flush=True)
 
 
 def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
@@ -61,11 +66,14 @@ async def main(argv: list[str] | None = None) -> None:
     if not ticker:
         raise SystemExit("error: ticker must be non-empty")
 
+    _trace(f"CLI start for ticker={ticker}")
     cfg = default_config()
     cfg.max_debate_rounds = args.debate_rounds
     cfg.max_risk_discuss_rounds = args.risk_rounds
 
+    _trace("starting research pipeline")
     rating = await research(ticker, cfg)
+    _trace("research pipeline complete")
 
     final_report = cfg.reports_dir / ticker / "final-report.md"
     if args.output:

@@ -1,6 +1,7 @@
 """Top-level pipeline: runs all four phases for a single ticker."""
 from __future__ import annotations
 
+from datetime import datetime, timezone
 from pathlib import Path
 
 from config import Config, default_config
@@ -9,6 +10,11 @@ from phases.phase1_reports import run_phase1
 from phases.phase2_debate import run_phase2
 from phases.phase3_trader import run_phase3
 from phases.phase4_risk import run_phase4
+
+
+def _trace(message: str) -> None:
+    ts = datetime.now(timezone.utc).strftime("%H:%M:%S")
+    print(f"[trace {ts} UTC] {message}", flush=True)
 
 
 def _combine_reports(ticker: str, cfg: Config) -> None:
@@ -56,21 +62,30 @@ async def research(ticker: str, cfg: Config | None = None) -> str:
 
     from agent import ensure_opencode_ready
 
+    _trace(f"{ticker}: checking opencode readiness")
     await ensure_opencode_ready()
+    _trace(f"{ticker}: opencode ready")
 
     memory = MemoryLog(cfg.memory_log_path, cfg.memory_log_max_entries)
     past_context = memory.get_past_context(ticker)
 
     # Phase 1: parallel analyst fan-out
+    _trace(f"{ticker}: phase 1 (analysts) start")
     report_paths = await run_phase1(ticker, cfg)
+    _trace(f"{ticker}: phase 1 (analysts) done")
 
     # Phase 2: bull/bear debate -> research manager synthesis
+    _trace(f"{ticker}: phase 2 (debate) start")
     debate_path = await run_phase2(ticker, report_paths, cfg)
+    _trace(f"{ticker}: phase 2 (debate) done")
 
     # Phase 3: trader decision
+    _trace(f"{ticker}: phase 3 (trader) start")
     trader_plan_path = await run_phase3(ticker, debate_path, cfg)
+    _trace(f"{ticker}: phase 3 (trader) done")
 
     # Phase 4: parallel risk positions -> portfolio manager final decision
+    _trace(f"{ticker}: phase 4 (risk) start")
     final_decision_path = await run_phase4(
         ticker=ticker,
         report_paths=report_paths,
@@ -79,13 +94,16 @@ async def research(ticker: str, cfg: Config | None = None) -> str:
         past_context=past_context,
         cfg=cfg,
     )
+    _trace(f"{ticker}: phase 4 (risk) done")
 
     final_decision = final_decision_path.read_text(encoding="utf-8")
 
     # Store pending decision for deferred reflection
+    _trace(f"{ticker}: storing decision + combining reports")
     memory.store_decision(ticker, final_decision)
 
     # Stitch all individual reports into final-report.md
     _combine_reports(ticker, cfg)
+    _trace(f"{ticker}: pipeline finished")
 
     return parse_rating(final_decision)

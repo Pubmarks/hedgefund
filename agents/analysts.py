@@ -6,10 +6,18 @@ from the ``tools`` library (see AGENT.md) rather than MCP.
 from __future__ import annotations
 
 import json
-from datetime import datetime, timedelta, timezone
+from datetime import timedelta
 from pathlib import Path
 
-from agent import RATING_INSTRUCTION, instrument_context, read_report, run_agent, utc_today, write_report
+from agent import (
+    RATING_INSTRUCTION,
+    instrument_context,
+    read_report,
+    run_agent,
+    utc_today,
+    write_report,
+    written_within_utc_days,
+)
 from config import Config
 
 _NO_TITLE_INSTRUCTION = (
@@ -384,28 +392,16 @@ async def run_fundamentals_analyst(ticker: str, cfg: Config) -> Path:
     return out_path
 
 
-def _written_within_utc_days(path: Path, days: int) -> bool:
-    """True when the file's mtime falls on one of the last `days` UTC dates, including today.
-
-    Counted as calendar dates, not elapsed hours. `days=1` matches only today's
-    UTC date, so a file from late yesterday is outside the window.
-    """
-    if not path.exists():
-        return False
-    written = datetime.fromtimestamp(path.stat().st_mtime, tz=timezone.utc).date()
-    return 0 <= (utc_today() - written).days < days
-
-
 async def run_global_news_summarizer(cfg: Config) -> Path:
     """Summarise global news + FRED macro into a single structured file.
 
-    Skips when the summary was written inside the UTC-day window in cfg.macro_cache_days.
+    Skips when the summary was written inside the UTC-day window in cfg.cache_days.
     """
     global_dir = cfg.reports_dir / "global"
     summary_path = global_dir / "news_global_summary.md"
     pages_dir = global_dir / "news_global_pages"
 
-    if _written_within_utc_days(summary_path, cfg.macro_cache_days):
+    if written_within_utc_days(summary_path, cfg.cache_days):
         return summary_path
 
     from tools.global_news import fetch_global_news
@@ -466,10 +462,10 @@ async def run_global_news_summarizer(cfg: Config) -> Path:
 async def run_macro_web_researcher(cfg: Config) -> Path:
     """Fetch live macro data points via WebSearch/WebFetch.
 
-    Skips when the research file was written inside the UTC-day window in cfg.macro_cache_days.
+    Skips when the research file was written inside the UTC-day window in cfg.cache_days.
     """
     out_path = cfg.reports_dir / "global" / "macro_web_research.md"
-    if _written_within_utc_days(out_path, cfg.macro_cache_days):
+    if written_within_utc_days(out_path, cfg.cache_days):
         return out_path
 
     prompt = (
