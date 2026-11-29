@@ -99,24 +99,15 @@ jobs:
 
       # Try today's UTC key first. When MACRO_CACHE_DAYS=1, stop there; when >1,
       # fall back to the newest hedgefund-macro-global-* blob and let the app
-      # gate on file mtimes (_written_within_utc_days).
+      # gate on file mtimes (_written_within_utc_days). One step: step ids must
+      # be unique even when if conditions are mutually exclusive.
       - name: Restore global macro cache
-        if: steps.macro_cfg.outputs.cache_days == '1'
         id: macro_cache
         uses: actions/cache/restore@v6
         with:
           path: out/global
           key: hedgefund-macro-global-${{ steps.utc.outputs.date }}
-
-      - name: Restore global macro cache (multi-day)
-        if: steps.macro_cfg.outputs.cache_days != '1'
-        id: macro_cache
-        uses: actions/cache/restore@v6
-        with:
-          path: out/global
-          key: hedgefund-macro-global-${{ steps.utc.outputs.date }}
-          restore-keys: |
-            hedgefund-macro-global-
+          restore-keys: ${{ steps.macro_cfg.outputs.cache_days != '1' && 'hedgefund-macro-global-' || '' }}
 
       - name: Run research
         id: research
