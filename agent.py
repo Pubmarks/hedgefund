@@ -328,21 +328,12 @@ RATING_INSTRUCTION = (
 # ---------------------------------------------------------------------------
 
 async def ensure_opencode_ready(*, server_url: str = "") -> None:
-    """Verify OpenCode is reachable before starting work."""
-    url = server_url or os.getenv("OPENCODE_SERVER_URL", "").rstrip("/")
-    if url:
-        import httpx
-
-        async with httpx.AsyncClient(timeout=10.0) as client:
-            resp = await client.get(f"{url}/global/health")
-            resp.raise_for_status()
-        return
-
+    """Verify OpenCode CLI is available for subprocess ACP mode."""
+    _ = server_url  # legacy compatibility
     if not shutil.which("opencode"):
         raise RuntimeError(
             "OpenCode CLI not found on PATH. Install with:\n"
             "  curl -fsSL https://opencode.ai/install | bash\n"
-            "Subprocess mode (default) requires the `opencode` binary."
         )
 
 
@@ -414,7 +405,9 @@ async def _connect_subprocess(
     progress.set("connecting", "spawn opencode acp")
     binary = _find_opencode_binary()
     transport._process = await anyio.open_process(  # noqa: SLF001
-        [binary, "acp", "--print-logs", "--log-level", "INFO", "--cwd", transport._cwd],  # noqa: SLF001
+        # `opencode acp` no longer accepts `--cwd`; cwd is passed via ACP session/new.
+        # Keep global flags before `acp` per OpenCode CLI docs.
+        [binary, "--print-logs", "--log-level", "info", "acp"],  # noqa: SLF001
         stdin=subprocess.PIPE,
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
@@ -442,69 +435,28 @@ async def _connect_subprocess(
             mcp_servers=acp_mcp_servers,
         )
     else:
-        await session.new_session(
-            cwd=options.cwd,
-            mcp_servers=acp_mcp_servers,
-            model=options.model or None,
-            provider_id=options.provider_id or None,
-            permission_mode=options.permission_mode,
-            system_prompt=options.system_prompt,
-        )
-
-
-def _extract_http_text(messages: Any) -> str:
-    last_text = ""
-    for item in messages:
-        role = getattr(getattr(item, "info", None), "role", None)
-        if role != "assistant":
-            continue
-        for part in item.parts:
-            if getattr(part, "type", None) == "text":
-                last_text = part.text or last_text
-    return last_text
-
-
-async def _run_http_direct(
-    *,
-    prompt: str,
-    full_system: str,
-    provider_id: str,
-    model_id: str,
-    mode_id: str,
-    name: str,
-) -> str:
-    from opencode_ai import AsyncOpencode
-
-    runtime = _runtime()
-    client_kwargs: dict[str, Any] = {"base_url": runtime["server_url"]}
-    if runtime["api_key"]:
-        client_kwargs["api_key"] = runtime["api_key"]
-
-    client = AsyncOpencode(**client_kwargs)
-    try:
-        session = await client.session.create()
-        try:
-            meta = await client.session.chat(
-                session.id,
-                model_id=model_id,
-                provider_id=provider_id,
-                mode=mode_id,
-                system=full_system,
-                parts=[{"type": "text", "text": prompt}],
+        # Create session first, then set config options via ACP documented API.
+        params: dict[str, Any] = {
+            "cwd": options.cwd,
+            "mcpServers": acp_mcp_servers,
+        }
+        if options.permission_mode:
+            params["permissionMode"] = options.permission_mode
+        if options.system_prompt:
+            params["systemPrompt"] = options.system_prompt
+        result = await session._send_request("session/new", params)  # noqa: SLF001
+        session._session_id = result.get("sessionId", "")  # noqa: SLF001
+        if options.model and options.provider_id:
+            model_value = f"{options.provider_id}/{options.model}"
+            await session._send_request(  # noqa: SLF001
+                "session/set_config_option",
+                {
+                    "sessionId": session._session_id,  # noqa: SLF001
+                    "configId": "model",
+                    "value": model_value,
+                },
             )
-            messages = await client.session.messages(session.id)
-            last_text = _extract_http_text(messages)
-            duration = ""
-            if meta.time and meta.time.completed is not None and meta.time.created is not None:
-                duration = f"{meta.time.completed - meta.time.created:.1f}s"
-            cost = f"${meta.cost:.4f}" if meta.cost else ""
-            summary = "  ".join(x for x in [duration, cost] if x)
-            _log(name, "done", summary)
-            return last_text
-        finally:
-            await client.session.delete(session.id)
-    finally:
-        await client.close()
+            progress.set("set-model", model_value)
 
 
 async def _run_subprocess_sdk(
@@ -567,7 +519,21 @@ async def _run_subprocess_sdk(
         return last_text
     finally:
         await progress.stop()
-        await client.disconnect()
+        transport = getattr(client, "_transport", None)
+        process = getattr(transport, "_process", None) if transport else None
+        try:
+            await client.disconnect()
+        finally:
+            # Close leftover ACP pipes while the loop is still alive; otherwise
+            # asyncio BaseSubprocessTransport.__del__ raises after exit.
+            if process is not None:
+                for stream in (process.stdin, process.stdout, process.stderr):
+                    if stream is None:
+                        continue
+                    try:
+                        await stream.aclose()
+                    except Exception:
+                        pass
         shutil.rmtree(isolated_root, ignore_errors=True)
 
 
@@ -580,16 +546,6 @@ async def run_llm_direct(
 ) -> str:
     full_system = _build_system(system_prompt)
     provider_id, model_id = _parse_model(model)
-    runtime = _runtime()
-    if runtime["server_url"]:
-        return await _run_http_direct(
-            prompt=prompt,
-            full_system=full_system,
-            provider_id=provider_id,
-            model_id=model_id,
-            mode_id=REASONING_AGENT,
-            name=name,
-        )
     return await _run_subprocess_sdk(
         prompt=prompt,
         full_system=full_system,
