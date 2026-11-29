@@ -182,7 +182,7 @@ jobs:
             exit 1
           fi
           git clone --depth 1 \
-            "https://x-access-token:${RESEARCH_DATA_TOKEN}@github.com/Pubmarks/.github.git" \
+            "https://x-access-token:${RESEARCH_DATA_TOKEN}@github.com/Pubmarks/pubmarks.github.io.git" \
             data-repo
           cd data-repo
           git config user.name "pubmarks/hedgefund"
@@ -199,7 +199,7 @@ jobs:
             if git fetch origin main \
               && git rebase origin/main \
               && git push origin HEAD:main; then
-              echo "Published \`${dest}\` to Pubmarks/.github." >> "$GITHUB_STEP_SUMMARY"
+              echo "Published to [pubmarks.github.io](https://pubmarks.github.io/)" >> "$GITHUB_STEP_SUMMARY"
               exit 0
             fi
             echo "push attempt ${attempt}/3 failed; retrying" >&2
