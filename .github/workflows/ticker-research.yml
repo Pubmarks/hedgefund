@@ -103,7 +103,7 @@ jobs:
       - name: Restore global macro cache
         if: steps.macro_cfg.outputs.cache_days == '1'
         id: macro_cache
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@v6
         with:
           path: out/global
           key: hedgefund-macro-global-${{ steps.utc.outputs.date }}
@@ -111,7 +111,7 @@ jobs:
       - name: Restore global macro cache (multi-day)
         if: steps.macro_cfg.outputs.cache_days != '1'
         id: macro_cache
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@v6
         with:
           path: out/global
           key: hedgefund-macro-global-${{ steps.utc.outputs.date }}
@@ -162,7 +162,7 @@ jobs:
 
       - name: Save global macro cache
         if: success() && steps.research.outcome == 'success'
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@v6
         with:
           path: out/global
           key: hedgefund-macro-global-${{ steps.utc.outputs.date }}
