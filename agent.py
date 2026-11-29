@@ -4,6 +4,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import os
+import re
 import shutil
 import subprocess
 import tempfile
@@ -96,6 +97,38 @@ def written_within_utc_days(path: Path, days: int) -> bool:
         return False
     written = datetime.fromtimestamp(path.stat().st_mtime, tz=timezone.utc).date()
     return 0 <= (utc_today() - written).days < days
+
+
+_AS_OF_RE = re.compile(r"as-of:\s*(\d{4}-\d{2}-\d{2})")
+
+
+def report_as_of(path: Path) -> date | None:
+    """The date embedded in a report's ``as-of`` marker, or None when absent.
+
+    Reports carry an ``<!-- as-of: YYYY-MM-DD -->`` marker near the top so
+    freshness survives transports that reset mtimes (e.g. git checkout).
+    """
+    try:
+        head = path.read_text(encoding="utf-8")[:512]
+    except OSError:
+        return None
+    match = _AS_OF_RE.search(head)
+    if match is None:
+        return None
+    try:
+        return date.fromisoformat(match.group(1))
+    except ValueError:
+        return None
+
+
+def report_written_within_utc_days(path: Path, days: int) -> bool:
+    """Freshness check for pipeline reports: as-of marker when present, mtime otherwise."""
+    if not path.exists():
+        return False
+    as_of = report_as_of(path)
+    if as_of is None:
+        return written_within_utc_days(path, days)
+    return 0 <= (utc_today() - as_of).days < days
 
 
 def _build_system(system_prompt: str) -> str:
@@ -271,7 +304,13 @@ def read_report(path: Path) -> str:
 
 def write_report(path: Path, title: str, ticker: str, content: str) -> None:
     content = _strip_leading_title(content)
-    header = f"# {title} — {ticker}\n*{utc_today().isoformat()}*\n\n---\n\n"
+    as_of = utc_today().isoformat()
+    header = (
+        f"# {title} — {ticker}\n"
+        f"*{as_of}*\n"
+        f"<!-- as-of: {as_of} -->\n\n"
+        f"---\n\n"
+    )
     path.write_text(header + content, encoding="utf-8")
 
 
@@ -620,4 +659,6 @@ __all__ = [
     "write_report",
     "utc_today",
     "written_within_utc_days",
+    "report_as_of",
+    "report_written_within_utc_days",
 ]

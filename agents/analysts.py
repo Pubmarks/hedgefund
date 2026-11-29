@@ -13,10 +13,10 @@ from agent import (
     RATING_INSTRUCTION,
     instrument_context,
     read_report,
+    report_written_within_utc_days,
     run_agent,
     utc_today,
     write_report,
-    written_within_utc_days,
 )
 from config import Config
 
@@ -401,7 +401,7 @@ async def run_global_news_summarizer(cfg: Config) -> Path:
     summary_path = global_dir / "news_global_summary.md"
     pages_dir = global_dir / "news_global_pages"
 
-    if written_within_utc_days(summary_path, cfg.cache_days):
+    if report_written_within_utc_days(summary_path, cfg.cache_days):
         return summary_path
 
     from tools.global_news import fetch_global_news
@@ -427,7 +427,7 @@ async def run_global_news_summarizer(cfg: Config) -> Path:
     if macro_data_text:
         macro_path = global_dir / "macro_data.txt"
         macro_path.parent.mkdir(parents=True, exist_ok=True)
-        macro_path.write_text(macro_data_text, encoding="utf-8")
+        macro_path.write_text(f"<!-- as-of: {as_of} -->\n\n{macro_data_text}", encoding="utf-8")
 
     articles_text = _read_articles(pages_dir)
 
@@ -455,7 +455,7 @@ async def run_global_news_summarizer(cfg: Config) -> Path:
         name="global-news-summarizer",
     )
     summary_path.parent.mkdir(parents=True, exist_ok=True)
-    summary_path.write_text(content, encoding="utf-8")
+    summary_path.write_text(f"<!-- as-of: {_as_of_date()} -->\n\n{content}", encoding="utf-8")
     return summary_path
 
 
@@ -465,7 +465,7 @@ async def run_macro_web_researcher(cfg: Config) -> Path:
     Skips when the research file was written inside the UTC-day window in cfg.cache_days.
     """
     out_path = cfg.reports_dir / "global" / "macro_web_research.md"
-    if written_within_utc_days(out_path, cfg.cache_days):
+    if report_written_within_utc_days(out_path, cfg.cache_days):
         return out_path
 
     prompt = (
@@ -492,5 +492,5 @@ async def run_macro_web_researcher(cfg: Config) -> Path:
         name="macro-web-researcher",
     )
     out_path.parent.mkdir(parents=True, exist_ok=True)
-    out_path.write_text(content, encoding="utf-8")
+    out_path.write_text(f"<!-- as-of: {_as_of_date()} -->\n\n{content}", encoding="utf-8")
     return out_path

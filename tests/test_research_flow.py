@@ -198,6 +198,37 @@ def test_cache_days_comes_from_the_environment(monkeypatch) -> None:
         raise AssertionError("expected ValueError")
 
 
+def test_report_freshness_prefers_the_as_of_marker(tmp_path: Path) -> None:
+    path = tmp_path / "market.md"
+    today = utc_today().isoformat()
+    path.write_text(
+        f"# Market Technical Analysis — SHOP.TO\n"
+        f"*{today}*\n"
+        f"<!-- as-of: {today} -->\n\n---\n\nbody",
+        encoding="utf-8",
+    )
+    assert agent.report_written_within_utc_days(path, 1)
+
+    # A git checkout resets mtimes; the embedded date must win anyway.
+    _stamp(path, datetime.combine(utc_today() - timedelta(days=3), time.min, tzinfo=timezone.utc))
+    assert agent.report_written_within_utc_days(path, 1)
+
+    # Stale embedded date is stale even with a fresh mtime.
+    old = (utc_today() - timedelta(days=2)).isoformat()
+    path.write_text(f"<!-- as-of: {old} -->\nbody", encoding="utf-8")
+    _stamp(path, datetime.combine(utc_today(), time.min, tzinfo=timezone.utc))
+    assert not agent.report_written_within_utc_days(path, 1)
+
+    # Files without a marker fall back to mtime freshness.
+    no_marker = tmp_path / "legacy.md"
+    no_marker.write_text("no marker", encoding="utf-8")
+    _stamp(no_marker, datetime.combine(utc_today(), time.min, tzinfo=timezone.utc))
+    assert agent.report_written_within_utc_days(no_marker, 1)
+    _stamp(no_marker, datetime.combine(utc_today() - timedelta(days=2), time.min, tzinfo=timezone.utc))
+    assert not agent.report_written_within_utc_days(no_marker, 1)
+    assert agent.report_as_of(no_marker) is None
+
+
 def test_research_flow_writes_reports_and_reuses_them(tmp_path: Path, monkeypatch) -> None:
     flow = _Flow()
     cfg = default_config()
