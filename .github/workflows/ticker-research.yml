@@ -34,6 +34,7 @@ on:
         default: latest
 
 permissions:
+  actions: write # actions/cache save
   contents: read
   packages: read
 
@@ -41,7 +42,7 @@ jobs:
   research:
     name: Research ${{ inputs.ticker }}
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 30
 
     steps:
       - name: Install podman
@@ -79,7 +80,46 @@ jobs:
       - name: Pull image
         run: podman pull "${{ steps.image.outputs.ref }}"
 
+      - name: UTC calendar date
+        id: utc
+        run: echo "date=$(date -u +%Y-%m-%d)" >> "$GITHUB_OUTPUT"
+
+      - name: Macro cache window
+        id: macro_cfg
+        env:
+          RAW: ${{ vars.MACRO_CACHE_DAYS }}
+        run: |
+          days="${RAW:-1}"
+          if ! [[ "$days" =~ ^[1-9][0-9]*$ ]]; then
+            echo "Invalid MACRO_CACHE_DAYS=${RAW:-<unset>}, using 1" >&2
+            days=1
+          fi
+          echo "cache_days=$days" >> "$GITHUB_OUTPUT"
+          echo "MACRO_CACHE_DAYS=$days"
+
+      # Try today's UTC key first. When MACRO_CACHE_DAYS=1, stop there; when >1,
+      # fall back to the newest hedgefund-macro-global-* blob and let the app
+      # gate on file mtimes (_written_within_utc_days).
+      - name: Restore global macro cache
+        if: steps.macro_cfg.outputs.cache_days == '1'
+        id: macro_cache
+        uses: actions/cache/restore@v6
+        with:
+          path: out/global
+          key: hedgefund-macro-global-${{ steps.utc.outputs.date }}
+
+      - name: Restore global macro cache (multi-day)
+        if: steps.macro_cfg.outputs.cache_days != '1'
+        id: macro_cache
+        uses: actions/cache/restore@v6
+        with:
+          path: out/global
+          key: hedgefund-macro-global-${{ steps.utc.outputs.date }}
+          restore-keys: |
+            hedgefund-macro-global-
+
       - name: Run research
+        id: research
         env:
           OPENCODE_API_KEY: ${{ secrets.OPENCODE_API_KEY }}
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
@@ -87,14 +127,16 @@ jobs:
           HEDGEFUND_QUICK_MODEL: ${{ vars.HEDGEFUND_QUICK_MODEL }}
           HEDGEFUND_DEEP_MODEL: ${{ vars.HEDGEFUND_DEEP_MODEL }}
           HEDGEFUND_EPIC_MODEL: ${{ vars.HEDGEFUND_EPIC_MODEL }}
+          MACRO_CACHE_DAYS: ${{ vars.MACRO_CACHE_DAYS }}
         run: |
           set -euo pipefail
           ticker="${{ steps.ticker.outputs.value }}"
           image="${{ steps.image.outputs.ref }}"
-          mkdir -p out
+          mkdir -p out out/global
           # Rootless podman remaps uids, so bind-mounting ./out as /out often
           # Permission-denies writes from USER app (10001). Write inside the
-          # container instead, then copy the file out.
+          # container instead, then copy the file out. Seed /app/out/global from
+          # the runner cache so MACRO_CACHE_DAYS applies across workflow runs.
           cid="$(podman create \
             -e OPENCODE_API_KEY \
             -e OPENROUTER_API_KEY \
@@ -102,6 +144,7 @@ jobs:
             -e HEDGEFUND_QUICK_MODEL \
             -e HEDGEFUND_DEEP_MODEL \
             -e HEDGEFUND_EPIC_MODEL \
+            -e MACRO_CACHE_DAYS \
             -e OPENCODE_DISABLE_DEFAULT_PLUGINS=1 \
             -e OPENCODE_PURE=1 \
             "${image}" \
@@ -109,9 +152,26 @@ jobs:
             --debate-rounds '${{ inputs.debate_rounds }}' \
             --risk-rounds '${{ inputs.risk_rounds }}')"
           trap 'podman rm -f "${cid}" >/dev/null 2>&1 || true' EXIT
+          if [ -n "$(ls -A out/global 2>/dev/null)" ]; then
+            podman cp out/global/. "${cid}:/app/out/global/"
+          fi
           podman start -a "${cid}"
+          podman cp "${cid}:/app/out/global/." out/global/
           mkdir -p "out/${ticker}"
           podman cp "${cid}:/app/out/${ticker}/." "out/${ticker}/"
+
+      - name: Save global macro cache
+        if: success() && steps.research.outcome == 'success'
+        uses: actions/cache/save@v6
+        with:
+          path: out/global
+          key: hedgefund-macro-global-${{ steps.utc.outputs.date }}
+
+      - name: Global macro cache note
+        if: always() && steps.macro_cache.outputs.cache-hit == 'true'
+        run: |
+          echo "Restored \`out/global\` from Actions cache (MACRO_CACHE_DAYS=${{ steps.macro_cfg.outputs.cache_days }}); the app skips macro when file mtimes fall in that UTC-day window." \
+            >> "$GITHUB_STEP_SUMMARY"
 
       - name: Publish summary
         run: |
@@ -128,7 +188,7 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload research artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: ticker-${{ steps.ticker.outputs.value }}
           path: out/${{ steps.ticker.outputs.value }}/

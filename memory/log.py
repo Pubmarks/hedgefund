@@ -4,6 +4,8 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
+from agent import utc_today
+
 _RATINGS = ("Buy", "Overweight", "Hold", "Underweight", "Sell")
 _RATING_SET = {r.lower() for r in _RATINGS}
 _RATING_LABEL_RE = re.compile(r"rating.*?[:\-][\s*]*(\w+)", re.IGNORECASE)
@@ -32,14 +34,15 @@ class MemoryLog:
         self._max_entries = max_entries
         log_path.parent.mkdir(parents=True, exist_ok=True)
 
-    def store_decision(self, ticker: str, trade_date: str, final_decision: str) -> None:
+    def store_decision(self, ticker: str, final_decision: str) -> None:
+        logged_on = utc_today().isoformat()
         if self._log_path.exists():
             raw = self._log_path.read_text(encoding="utf-8")
             for line in raw.splitlines():
-                if line.startswith(f"[{trade_date} | {ticker} |") and line.endswith("| pending]"):
+                if line.startswith(f"[{logged_on} | {ticker} |") and line.endswith("| pending]"):
                     return
         rating = parse_rating(final_decision)
-        tag = f"[{trade_date} | {ticker} | {rating} | pending]"
+        tag = f"[{logged_on} | {ticker} | {rating} | pending]"
         entry = f"{tag}\n\nDECISION:\n{final_decision}{self._SEPARATOR}"
         with open(self._log_path, "a", encoding="utf-8") as f:
             f.write(entry)
@@ -81,7 +84,7 @@ class MemoryLog:
     def update_with_outcome(
         self,
         ticker: str,
-        trade_date: str,
+        logged_on: str,
         raw_return: float,
         alpha_return: float,
         holding_days: int,
@@ -91,7 +94,7 @@ class MemoryLog:
             return
         text = self._log_path.read_text(encoding="utf-8")
         blocks = text.split(self._SEPARATOR)
-        pending_prefix = f"[{trade_date} | {ticker} |"
+        pending_prefix = f"[{logged_on} | {ticker} |"
         updated = False
         new_blocks = []
         for block in blocks:
@@ -109,7 +112,7 @@ class MemoryLog:
                 fields = [f.strip() for f in tag_line[1:-1].split("|")]
                 rating = fields[2]
                 new_tag = (
-                    f"[{trade_date} | {ticker} | {rating}"
+                    f"[{logged_on} | {ticker} | {rating}"
                     f" | {raw_return:+.1%} | {alpha_return:+.1%} | {holding_days}d]"
                 )
                 rest = "\n".join(lines[1:])

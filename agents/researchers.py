@@ -9,7 +9,6 @@ from config import Config
 
 async def run_bull_researcher(
     ticker: str,
-    trade_date: str,
     out_path: Path,
     market_report: str,
     sentiment_report: str,
@@ -56,13 +55,12 @@ async def run_bull_researcher(
         name="bull-researcher",
     )
     round_n = int(out_path.stem.split("-")[1])
-    write_report(out_path, f"Bull Analyst — Round {round_n}", ticker, trade_date, content)
+    write_report(out_path, f"Bull Analyst — Round {round_n}", ticker, content)
     return out_path
 
 
 async def run_bear_researcher(
     ticker: str,
-    trade_date: str,
     out_path: Path,
     market_report: str,
     sentiment_report: str,
@@ -109,5 +107,5 @@ async def run_bear_researcher(
         name="bear-researcher",
     )
     round_n = int(out_path.stem.split("-")[1])
-    write_report(out_path, f"Bear Analyst — Round {round_n}", ticker, trade_date, content)
+    write_report(out_path, f"Bear Analyst — Round {round_n}", ticker, content)
     return out_path

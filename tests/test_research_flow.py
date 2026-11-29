@@ -8,6 +8,8 @@ from __future__ import annotations
 
 import asyncio
 import json
+import os
+from datetime import datetime, time, timedelta, timezone
 from pathlib import Path
 from unittest.mock import patch
 
@@ -17,6 +19,8 @@ import agents.managers
 import agents.researchers
 import agents.risk
 import agents.trader
+from agent import utc_today
+from agents.analysts import _ohlcv_start, _written_within_utc_days
 from config import Config, default_config
 from memory.log import MemoryLog
 from pipeline import research
@@ -57,7 +61,8 @@ def _tool_patches(flow: _Flow) -> list:
 
     def fetch_vwap(**kwargs):
         flow.hit("vwap")
-        assert kwargs.get("start") == "2021-11-29", kwargs
+        assert kwargs.get("start") == _ohlcv_start(5), kwargs
+        assert kwargs.get("end") == utc_today().isoformat(), kwargs
         return _artifact("vwap.csv", "date,vwap\n2026-11-28,101.5")
 
     def fetch_ohlcv(*args, **kwargs):
@@ -86,8 +91,9 @@ def _tool_patches(flow: _Flow) -> list:
         flow.hit("fundamentals")
         return _artifact("fundamentals.txt", "P/E 30")
 
-    def fetch_statement(ticker, kind, freq, trade_date):
+    def fetch_statement(ticker, kind, freq, curr_date):
         flow.hit(f"statement:{kind}")
+        assert curr_date == utc_today().isoformat(), curr_date
         return _artifact(f"{kind}.csv", f"{kind},1")
 
     def fetch_avgpe(ticker):
@@ -185,6 +191,41 @@ def test_readiness_without_a_server_url_checks_the_local_binary(monkeypatch) -> 
     which.assert_called_once_with("opencode")
 
 
+def _stamp(path: Path, when: datetime) -> None:
+    os.utime(path, (when.timestamp(), when.timestamp()))
+
+
+def test_macro_cache_counts_utc_dates(tmp_path: Path) -> None:
+    path = tmp_path / "news_global_summary.md"
+    path.write_text("summary", encoding="utf-8")
+    start_of_today = datetime.combine(utc_today(), time.min, tzinfo=timezone.utc)
+
+    _stamp(path, start_of_today)
+    assert _written_within_utc_days(path, 1)
+    _stamp(path, start_of_today - timedelta(seconds=1))
+    assert not _written_within_utc_days(path, 1)
+
+    _stamp(path, datetime.combine(utc_today() - timedelta(days=6), time.min, tzinfo=timezone.utc))
+    assert _written_within_utc_days(path, 7)
+    _stamp(path, datetime.combine(utc_today() - timedelta(days=7), time.min, tzinfo=timezone.utc))
+    assert not _written_within_utc_days(path, 7)
+    assert not _written_within_utc_days(tmp_path / "missing.md", 7)
+
+
+def test_macro_cache_days_comes_from_the_environment(monkeypatch) -> None:
+    monkeypatch.delenv("MACRO_CACHE_DAYS", raising=False)
+    assert default_config().macro_cache_days == 1
+    monkeypatch.setenv("MACRO_CACHE_DAYS", "7")
+    assert default_config().macro_cache_days == 7
+    monkeypatch.setenv("MACRO_CACHE_DAYS", "0")
+    try:
+        default_config()
+    except ValueError as exc:
+        assert "MACRO_CACHE_DAYS" in str(exc)
+    else:
+        raise AssertionError("expected ValueError")
+
+
 def test_research_flow_writes_reports_and_reuses_them(tmp_path: Path, monkeypatch) -> None:
     monkeypatch.delenv("OPENCODE_SERVER_URL", raising=False)
     flow = _Flow()
@@ -199,10 +240,11 @@ def test_research_flow_writes_reports_and_reuses_them(tmp_path: Path, monkeypatc
     for item in patches:
         item.start()
     try:
-        rating = asyncio.run(research("SHOP.TO", "2026-11-29", cfg))
+        logged_on = utc_today().isoformat()
+        rating = asyncio.run(research("SHOP.TO", cfg))
         calls_after_first = len(flow.agent_calls)
         tools_after_first = dict(flow.tools)
-        rating_again = asyncio.run(research("SHOP.TO", "2026-11-29", cfg))
+        rating_again = asyncio.run(research("SHOP.TO", cfg))
     finally:
         for item in patches:
             item.stop()
@@ -277,7 +319,7 @@ def test_research_flow_writes_reports_and_reuses_them(tmp_path: Path, monkeypatc
     assert flow.tools == tools_after_first
 
     memory = cfg.memory_log_path.read_text(encoding="utf-8")
-    assert memory.count("[2026-11-29 | SHOP.TO | Buy | pending]") == 1
+    assert memory.count(f"[{logged_on} | SHOP.TO | Buy | pending]") == 1
     parsed = MemoryLog(cfg.memory_log_path).load_entries()
     assert len(parsed) == 1
     assert parsed[0]["rating"] == "Buy"

@@ -11,7 +11,6 @@ from config import Config
 
 async def run_phase2(
     ticker: str,
-    trade_date: str,
     report_paths: dict[str, Path],
     cfg: Config,
 ) -> Path:
@@ -35,7 +34,6 @@ async def run_phase2(
         if not bull_path.exists():
             await run_bull_researcher(
                 ticker=ticker,
-                trade_date=trade_date,
                 out_path=bull_path,
                 market_report=market_report,
                 sentiment_report=sentiment_report,
@@ -51,7 +49,6 @@ async def run_phase2(
         if not bear_path.exists():
             await run_bear_researcher(
                 ticker=ticker,
-                trade_date=trade_date,
                 out_path=bear_path,
                 market_report=market_report,
                 sentiment_report=sentiment_report,
@@ -68,7 +65,6 @@ async def run_phase2(
     if not debate_path.exists():
         await run_research_manager(
             ticker=ticker,
-            trade_date=trade_date,
             out_path=debate_path,
             debate_history=debate_history,
             cfg=cfg,

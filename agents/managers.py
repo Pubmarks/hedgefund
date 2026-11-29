@@ -9,7 +9,6 @@ from config import Config
 
 async def run_research_manager(
     ticker: str,
-    trade_date: str,
     out_path: Path,
     debate_history: str,
     cfg: Config,
@@ -43,13 +42,12 @@ async def run_research_manager(
         model=cfg.deep_model,
         name="research-manager",
     )
-    write_report(out_path, "Research Manager: Investment Plan", ticker, trade_date, content)
+    write_report(out_path, "Research Manager: Investment Plan", ticker, content)
     return out_path
 
 
 async def run_portfolio_manager(
     ticker: str,
-    trade_date: str,
     out_path: Path,
     risk_debate_history: str,
     research_plan: str,
@@ -102,5 +100,5 @@ async def run_portfolio_manager(
         model=cfg.epic_model,
         name="portfolio-manager",
     )
-    write_report(out_path, "Portfolio Manager: Final Trade Decision", ticker, trade_date, content)
+    write_report(out_path, "Portfolio Manager: Final Trade Decision", ticker, content)
     return out_path

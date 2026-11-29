@@ -21,7 +21,6 @@ from config import Config
 
 async def run_phase4(
     ticker: str,
-    trade_date: str,
     report_paths: dict[str, Path],
     trader_plan_path: Path,
     investment_plan_path: Path,
@@ -53,7 +52,7 @@ async def run_phase4(
             coros = []
             if not agg_path.exists():
                 coros.append(run_aggressive_analyst(
-                    ticker=ticker, trade_date=trade_date, out_path=agg_path,
+                    ticker=ticker, out_path=agg_path,
                     trader_decision=trader_decision,
                     market_report=market_report, sentiment_report=sentiment_report,
                     news_report=news_report, fundamentals_report=fundamentals_report,
@@ -62,7 +61,7 @@ async def run_phase4(
                 ))
             if not con_path.exists():
                 coros.append(run_conservative_analyst(
-                    ticker=ticker, trade_date=trade_date, out_path=con_path,
+                    ticker=ticker, out_path=con_path,
                     trader_decision=trader_decision,
                     market_report=market_report, sentiment_report=sentiment_report,
                     news_report=news_report, fundamentals_report=fundamentals_report,
@@ -71,7 +70,7 @@ async def run_phase4(
                 ))
             if not neu_path.exists():
                 coros.append(run_neutral_analyst(
-                    ticker=ticker, trade_date=trade_date, out_path=neu_path,
+                    ticker=ticker, out_path=neu_path,
                     trader_decision=trader_decision,
                     market_report=market_report, sentiment_report=sentiment_report,
                     news_report=news_report, fundamentals_report=fundamentals_report,
@@ -87,7 +86,7 @@ async def run_phase4(
         else:
             # Sequential cross-rebuttal for rounds > 1
             await run_aggressive_analyst(
-                ticker=ticker, trade_date=trade_date, out_path=agg_path,
+                ticker=ticker, out_path=agg_path,
                 trader_decision=trader_decision,
                 market_report=market_report, sentiment_report=sentiment_report,
                 news_report=news_report, fundamentals_report=fundamentals_report,
@@ -98,7 +97,7 @@ async def run_phase4(
             history += f"\n{last_agg}"
 
             await run_conservative_analyst(
-                ticker=ticker, trade_date=trade_date, out_path=con_path,
+                ticker=ticker, out_path=con_path,
                 trader_decision=trader_decision,
                 market_report=market_report, sentiment_report=sentiment_report,
                 news_report=news_report, fundamentals_report=fundamentals_report,
@@ -109,7 +108,7 @@ async def run_phase4(
             history += f"\n{last_con}"
 
             await run_neutral_analyst(
-                ticker=ticker, trade_date=trade_date, out_path=neu_path,
+                ticker=ticker, out_path=neu_path,
                 trader_decision=trader_decision,
                 market_report=market_report, sentiment_report=sentiment_report,
                 news_report=news_report, fundamentals_report=fundamentals_report,
@@ -127,7 +126,6 @@ async def run_phase4(
     if not out_path.exists():
         await run_portfolio_manager(
             ticker=ticker,
-            trade_date=trade_date,
             out_path=out_path,
             risk_debate_history=risk_debate_history,
             research_plan=investment_plan,

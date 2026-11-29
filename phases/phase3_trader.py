@@ -9,7 +9,6 @@ from config import Config
 
 async def run_phase3(
     ticker: str,
-    trade_date: str,
     debate_path: Path,
     cfg: Config,
 ) -> Path:
@@ -19,7 +18,6 @@ async def run_phase3(
     if not out_path.exists():
         await run_trader(
             ticker=ticker,
-            trade_date=trade_date,
             out_path=out_path,
             investment_plan=debate,
             cfg=cfg,

@@ -8,7 +8,7 @@ import shutil
 import subprocess
 import tempfile
 import time
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from pathlib import Path
 from typing import Any, Sequence
 
@@ -88,10 +88,14 @@ def _policy() -> str:
     return _policy_cache or ""
 
 
+def utc_today() -> date:
+    """Current calendar date in UTC (year, month, day). The pipeline's only as-of value."""
+    return datetime.now(timezone.utc).date()
+
+
 def _build_system(system_prompt: str) -> str:
-    now = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
     policy = _policy()
-    parts = [f"Current date and time: {now}", system_prompt, policy]
+    parts = [f"Current date: {utc_today().isoformat()}", system_prompt, policy]
     return "\n\n---\n\n".join(p for p in parts if p)
 
 
@@ -260,9 +264,9 @@ def read_report(path: Path) -> str:
     return path.read_text(encoding="utf-8") if path.exists() else ""
 
 
-def write_report(path: Path, title: str, ticker: str, trade_date: str, content: str) -> None:
+def write_report(path: Path, title: str, ticker: str, content: str) -> None:
     content = _strip_leading_title(content)
-    header = f"# {title} — {ticker}\n*Trade date: {trade_date}*\n\n---\n\n"
+    header = f"# {title} — {ticker}\n*{utc_today().isoformat()}*\n\n---\n\n"
     path.write_text(header + content, encoding="utf-8")
 
 
@@ -654,4 +658,5 @@ __all__ = [
     "instrument_context",
     "read_report",
     "write_report",
+    "utc_today",
 ]
