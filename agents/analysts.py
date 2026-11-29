@@ -384,24 +384,28 @@ async def run_fundamentals_analyst(ticker: str, cfg: Config) -> Path:
     return out_path
 
 
-def _file_is_fresh(path: Path, max_age_hours: float = 12.0) -> bool:
+def _written_within_utc_days(path: Path, days: int) -> bool:
+    """True when the file's mtime falls on one of the last `days` UTC dates, including today.
+
+    Counted as calendar dates, not elapsed hours. `days=1` matches only today's
+    UTC date, so a file from late yesterday is outside the window.
+    """
     if not path.exists():
         return False
-    written = datetime.fromtimestamp(path.stat().st_mtime, tz=timezone.utc)
-    age = datetime.now(timezone.utc) - written
-    return age.total_seconds() < max_age_hours * 3600
+    written = datetime.fromtimestamp(path.stat().st_mtime, tz=timezone.utc).date()
+    return 0 <= (utc_today() - written).days < days
 
 
 async def run_global_news_summarizer(cfg: Config) -> Path:
     """Summarise global news + FRED macro into a single structured file.
 
-    Skips if the summary is already fresh (within 12 hours).
+    Skips when the summary was written inside the UTC-day window in cfg.macro_cache_days.
     """
     global_dir = cfg.reports_dir / "global"
     summary_path = global_dir / "news_global_summary.md"
     pages_dir = global_dir / "news_global_pages"
 
-    if _file_is_fresh(summary_path):
+    if _written_within_utc_days(summary_path, cfg.macro_cache_days):
         return summary_path
 
     from tools.global_news import fetch_global_news
@@ -460,9 +464,12 @@ async def run_global_news_summarizer(cfg: Config) -> Path:
 
 
 async def run_macro_web_researcher(cfg: Config) -> Path:
-    """Fetch live macro data points via WebSearch/WebFetch and cache for the day."""
+    """Fetch live macro data points via WebSearch/WebFetch.
+
+    Skips when the research file was written inside the UTC-day window in cfg.macro_cache_days.
+    """
     out_path = cfg.reports_dir / "global" / "macro_web_research.md"
-    if _file_is_fresh(out_path):
+    if _written_within_utc_days(out_path, cfg.macro_cache_days):
         return out_path
 
     prompt = (

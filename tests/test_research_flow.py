@@ -8,6 +8,8 @@ from __future__ import annotations
 
 import asyncio
 import json
+import os
+from datetime import datetime, time, timedelta, timezone
 from pathlib import Path
 from unittest.mock import patch
 
@@ -18,7 +20,7 @@ import agents.researchers
 import agents.risk
 import agents.trader
 from agent import utc_today
-from agents.analysts import _ohlcv_start
+from agents.analysts import _ohlcv_start, _written_within_utc_days
 from config import Config, default_config
 from memory.log import MemoryLog
 from pipeline import research
@@ -187,6 +189,41 @@ def test_readiness_without_a_server_url_checks_the_local_binary(monkeypatch) -> 
     with patch("agent.shutil.which", return_value="/usr/local/bin/opencode") as which:
         asyncio.run(agent.ensure_opencode_ready())
     which.assert_called_once_with("opencode")
+
+
+def _stamp(path: Path, when: datetime) -> None:
+    os.utime(path, (when.timestamp(), when.timestamp()))
+
+
+def test_macro_cache_counts_utc_dates(tmp_path: Path) -> None:
+    path = tmp_path / "news_global_summary.md"
+    path.write_text("summary", encoding="utf-8")
+    start_of_today = datetime.combine(utc_today(), time.min, tzinfo=timezone.utc)
+
+    _stamp(path, start_of_today)
+    assert _written_within_utc_days(path, 1)
+    _stamp(path, start_of_today - timedelta(seconds=1))
+    assert not _written_within_utc_days(path, 1)
+
+    _stamp(path, datetime.combine(utc_today() - timedelta(days=6), time.min, tzinfo=timezone.utc))
+    assert _written_within_utc_days(path, 7)
+    _stamp(path, datetime.combine(utc_today() - timedelta(days=7), time.min, tzinfo=timezone.utc))
+    assert not _written_within_utc_days(path, 7)
+    assert not _written_within_utc_days(tmp_path / "missing.md", 7)
+
+
+def test_macro_cache_days_comes_from_the_environment(monkeypatch) -> None:
+    monkeypatch.delenv("MACRO_CACHE_DAYS", raising=False)
+    assert default_config().macro_cache_days == 1
+    monkeypatch.setenv("MACRO_CACHE_DAYS", "7")
+    assert default_config().macro_cache_days == 7
+    monkeypatch.setenv("MACRO_CACHE_DAYS", "0")
+    try:
+        default_config()
+    except ValueError as exc:
+        assert "MACRO_CACHE_DAYS" in str(exc)
+    else:
+        raise AssertionError("expected ValueError")
 
 
 def test_research_flow_writes_reports_and_reuses_them(tmp_path: Path, monkeypatch) -> None:

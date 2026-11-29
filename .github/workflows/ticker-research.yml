@@ -87,6 +87,7 @@ jobs:
           HEDGEFUND_QUICK_MODEL: ${{ vars.HEDGEFUND_QUICK_MODEL }}
           HEDGEFUND_DEEP_MODEL: ${{ vars.HEDGEFUND_DEEP_MODEL }}
           HEDGEFUND_EPIC_MODEL: ${{ vars.HEDGEFUND_EPIC_MODEL }}
+          MACRO_CACHE_DAYS: ${{ vars.MACRO_CACHE_DAYS }}
         run: |
           set -euo pipefail
           ticker="${{ steps.ticker.outputs.value }}"
@@ -102,6 +103,7 @@ jobs:
             -e HEDGEFUND_QUICK_MODEL \
             -e HEDGEFUND_DEEP_MODEL \
             -e HEDGEFUND_EPIC_MODEL \
+            -e MACRO_CACHE_DAYS \
             -e OPENCODE_DISABLE_DEFAULT_PLUGINS=1 \
             -e OPENCODE_PURE=1 \
             "${image}" \

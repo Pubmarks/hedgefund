@@ -60,6 +60,7 @@ For more control, open your fork’s **Settings → Secrets and variables → Ac
 | `HEDGEFUND_QUICK_MODEL` | Fast / lighter reasoning | `opencode/big-pickle` |
 | `HEDGEFUND_DEEP_MODEL`  | Deeper analysis          | `opencode/big-pickle` |
 | `HEDGEFUND_EPIC_MODEL`  | Highest-stakes reasoning | `opencode/big-pickle` |
+| `MACRO_CACHE_DAYS` | UTC dates to reuse global macro files, including today | `1` |
 
 
 After saving, re-run **Ticker research**. The workflow injects these into the container automatically, no code or image changes needed.

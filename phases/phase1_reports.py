@@ -17,7 +17,7 @@ from config import Config
 
 async def run_phase1(ticker: str, cfg: Config) -> dict[str, Path]:
     """Run all four analysts in parallel. Returns paths keyed by report name."""
-    # Global context steps run once per freshness window, before per-ticker analysts.
+    # Global context is reused for cfg.macro_cache_days UTC dates, including today.
     await asyncio.gather(
         run_global_news_summarizer(cfg),
         run_macro_web_researcher(cfg),
