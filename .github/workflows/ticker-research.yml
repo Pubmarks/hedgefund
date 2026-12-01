@@ -148,7 +148,7 @@ jobs:
           test -s "out/${ticker}/final-report.md"
 
       - name: Save research cache
-        if: success() && steps.research.outcome == 'success' && steps.cache.outputs.cache-hit != 'true'
+        if: ${{ !cancelled() && (steps.research.outcome == 'success' || steps.research.outcome == 'failure') && steps.cache.outputs.cache-hit != 'true' }}
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: out
