@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 520" role="img" aria-labelledby="title desc">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 568" role="img" aria-labelledby="title desc">
   <title id="title">Agentic Hedgefund architecture</title>
-  <desc id="desc">Multi-agent trading pipeline: analysts, bull/bear research debate, trader, risk team, and fund manager.</desc>
+  <desc id="desc">Multi-agent trading pipeline. Card color is the model tier: blue quick, green deep, yellow epic.</desc>
   <defs>
     <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
       <stop offset="0%" stop-color="#0f172a"/>
@@ -25,6 +25,11 @@
       .flow { stroke: #64748b; stroke-width: 2; fill: none; marker-end: url(#arrow); }
       .flow-soft { stroke: #475569; stroke-width: 1.5; fill: none; stroke-dasharray: 4 4; }
       .card { filter: url(#soft); }
+      .legend { font-size: 12px; font-weight: 600; }
+      .quick { fill: #2563eb; }
+      .deep { fill: #059669; }
+      .epic { fill: #eab308; }
+      .on-epic { fill: #1c1917; }
       @keyframes pulse {
         0%, 100% { opacity: 0.35; }
         50% { opacity: 0.9; }
@@ -43,8 +48,8 @@
   </defs>
 
   <!-- Background -->
-  <rect width="1100" height="520" rx="16" fill="url(#bg)"/>
-  <rect x="1" y="1" width="1098" height="518" rx="15" fill="none" stroke="#334155" stroke-width="1"/>
+  <rect width="1100" height="568" rx="16" fill="url(#bg)"/>
+  <rect x="1" y="1" width="1098" height="566" rx="15" fill="none" stroke="#334155" stroke-width="1"/>
 
   <!-- Header -->
   <text x="40" y="42" class="label" style="font-size:20px;font-weight:700;fill:#f8fafc">Agentic Hedgefund</text>
@@ -60,41 +65,41 @@
   </g>
 
   <!-- Phase titles -->
-  <text x="128" y="118" text-anchor="middle" class="label phase" fill="#38bdf8">I &#183; Analysts</text>
-  <text x="344" y="118" text-anchor="middle" class="label phase" fill="#fbbf24">II &#183; Research</text>
-  <text x="540" y="118" text-anchor="middle" class="label phase" fill="#a78bfa">III &#183; Trader</text>
-  <text x="746" y="118" text-anchor="middle" class="label phase" fill="#fb7185">IV &#183; Risk</text>
-  <text x="972" y="118" text-anchor="middle" class="label phase" fill="#34d399">V &#183; Manager</text>
+  <text x="128" y="118" text-anchor="middle" class="label phase" fill="#60a5fa">I &#183; Analysts</text>
+  <text x="344" y="118" text-anchor="middle" class="label phase" fill="#34d399">II &#183; Research</text>
+  <text x="540" y="118" text-anchor="middle" class="label phase" fill="#34d399">III &#183; Trader</text>
+  <text x="746" y="118" text-anchor="middle" class="label phase" fill="#34d399">IV &#183; Risk</text>
+  <text x="972" y="118" text-anchor="middle" class="label phase" fill="#facc15">V &#183; Manager</text>
 
   <!-- Parallel pulse indicators (analysts) -->
-  <circle cx="48" cy="138" r="4" class="pulse a1" fill="#38bdf8"/>
-  <circle cx="60" cy="138" r="4" class="pulse a2" fill="#38bdf8"/>
-  <circle cx="72" cy="138" r="4" class="pulse a3" fill="#38bdf8"/>
-  <circle cx="84" cy="138" r="4" class="pulse a4" fill="#38bdf8"/>
+  <circle cx="48" cy="138" r="4" class="pulse a1" fill="#60a5fa"/>
+  <circle cx="60" cy="138" r="4" class="pulse a2" fill="#60a5fa"/>
+  <circle cx="72" cy="138" r="4" class="pulse a3" fill="#60a5fa"/>
+  <circle cx="84" cy="138" r="4" class="pulse a4" fill="#60a5fa"/>
   <text x="96" y="142" class="label muted">parallel</text>
 
-  <!-- Analyst agents -->
+  <!-- Analyst agents (quick) -->
   <g>
-    <rect class="card" x="48" y="160" width="160" height="42" rx="8" fill="#0ea5e9"/>
+    <rect class="card quick" x="48" y="160" width="160" height="42" rx="8"/>
     <text x="128" y="186" text-anchor="middle" class="agent">Fundamental</text>
 
-    <rect class="card" x="48" y="218" width="160" height="42" rx="8" fill="#0284c7"/>
+    <rect class="card quick" x="48" y="218" width="160" height="42" rx="8"/>
     <text x="128" y="244" text-anchor="middle" class="agent">Sentiment</text>
 
-    <rect class="card" x="48" y="276" width="160" height="42" rx="8" fill="#0369a1"/>
+    <rect class="card quick" x="48" y="276" width="160" height="42" rx="8"/>
     <text x="128" y="302" text-anchor="middle" class="agent">News / Macro</text>
 
-    <rect class="card" x="48" y="334" width="160" height="42" rx="8" fill="#075985"/>
+    <rect class="card quick" x="48" y="334" width="160" height="42" rx="8"/>
     <text x="128" y="360" text-anchor="middle" class="agent">Technical</text>
   </g>
   <text x="128" y="412" text-anchor="middle" class="label muted">gather signals &#8594; reports</text>
 
-  <!-- Research team -->
+  <!-- Research team (deep) -->
   <g>
-    <rect class="card" x="264" y="180" width="160" height="48" rx="8" fill="#d97706"/>
+    <rect class="card deep" x="264" y="180" width="160" height="48" rx="8"/>
     <text x="344" y="209" text-anchor="middle" class="agent">Bull Researcher</text>
 
-    <rect class="card" x="264" y="280" width="160" height="48" rx="8" fill="#e11d48"/>
+    <rect class="card deep" x="264" y="280" width="160" height="48" rx="8"/>
     <text x="344" y="309" text-anchor="middle" class="agent">Bear Researcher</text>
   </g>
   <!-- Debate loop arrows -->
@@ -102,36 +107,36 @@
   <path class="flow-soft drift" d="M 344 280 C 298 260, 298 250, 344 236" marker-end="url(#arrow)"/>
   <text x="344" y="262" text-anchor="middle" class="label muted">debate x n</text>
 
-  <rect class="card" x="264" y="360" width="160" height="42" rx="8" fill="#b45309"/>
+  <rect class="card deep" x="264" y="360" width="160" height="42" rx="8"/>
   <text x="344" y="386" text-anchor="middle" class="agent">Research Manager</text>
   <text x="344" y="432" text-anchor="middle" class="label muted">investment plan</text>
 
-  <!-- Trader -->
-  <rect class="card" x="484" y="240" width="112" height="80" rx="8" fill="#7c3aed"/>
+  <!-- Trader (deep) -->
+  <rect class="card deep" x="484" y="240" width="112" height="80" rx="8"/>
   <text x="540" y="274" text-anchor="middle" class="agent">Trader</text>
-  <text x="540" y="294" text-anchor="middle" class="label" style="font-size:11px;fill:#e9d5ff">Buy / Sell</text>
-  <text x="540" y="310" text-anchor="middle" class="label" style="font-size:11px;fill:#e9d5ff">size &#183; timing</text>
+  <text x="540" y="294" text-anchor="middle" class="label" style="font-size:11px;fill:#d1fae5">Buy / Sell</text>
+  <text x="540" y="310" text-anchor="middle" class="label" style="font-size:11px;fill:#d1fae5">size &#183; timing</text>
   <text x="540" y="360" text-anchor="middle" class="label muted">trading plan</text>
 
-  <!-- Risk team -->
-  <rect class="card" x="660" y="170" width="172" height="42" rx="8" fill="#f43f5e"/>
+  <!-- Risk team (deep) -->
+  <rect class="card deep" x="660" y="170" width="172" height="42" rx="8"/>
   <text x="746" y="196" text-anchor="middle" class="agent">Aggressive</text>
 
-  <rect class="card" x="660" y="230" width="172" height="42" rx="8" fill="#e11d48"/>
+  <rect class="card deep" x="660" y="230" width="172" height="42" rx="8"/>
   <text x="746" y="256" text-anchor="middle" class="agent">Neutral</text>
 
-  <rect class="card" x="660" y="290" width="172" height="42" rx="8" fill="#be123c"/>
+  <rect class="card deep" x="660" y="290" width="172" height="42" rx="8"/>
   <text x="746" y="316" text-anchor="middle" class="agent">Conservative</text>
 
   <path class="flow-soft drift" d="M 746 216 V 226" marker-end="url(#arrow)"/>
   <path class="flow-soft drift" d="M 746 276 V 286" marker-end="url(#arrow)"/>
   <text x="746" y="360" text-anchor="middle" class="label muted">risk discussion x n</text>
 
-  <!-- Fund manager -->
-  <rect class="card" x="896" y="230" width="152" height="90" rx="8" fill="#059669"/>
-  <text x="972" y="268" text-anchor="middle" class="agent">Fund Manager</text>
-  <text x="972" y="290" text-anchor="middle" class="label" style="font-size:11px;fill:#d1fae5">approve &amp; finalize</text>
-  <text x="972" y="308" text-anchor="middle" class="label" style="font-size:11px;fill:#d1fae5">trade decision</text>
+  <!-- Fund manager (epic) -->
+  <rect class="card epic" x="896" y="230" width="152" height="90" rx="8"/>
+  <text x="972" y="268" text-anchor="middle" class="agent on-epic">Fund Manager</text>
+  <text x="972" y="290" text-anchor="middle" class="label on-epic" style="font-size:11px;fill:#713f12">approve &amp; finalize</text>
+  <text x="972" y="308" text-anchor="middle" class="label on-epic" style="font-size:11px;fill:#713f12">trade decision</text>
   <text x="972" y="360" text-anchor="middle" class="label muted">final-report.md</text>
 
   <!-- Stage connectors -->
@@ -140,7 +145,17 @@
   <path class="flow drift" d="M 596 280 H 654"/>
   <path class="flow drift" d="M 856 280 H 890"/>
 
-  <!-- Footer legend -->
-  <text x="40" y="488" class="label muted">Structured reports hand off between stages &#183; local artifacts keep the full loop explainable</text>
-  <text x="1060" y="488" text-anchor="end" class="label muted">arxiv:2412.20138</text>
+  <!-- Model legend -->
+  <g class="label legend">
+    <rect x="430" y="484" width="14" height="14" rx="3" class="quick"/>
+    <text x="450" y="495">Quick</text>
+    <rect x="526" y="484" width="14" height="14" rx="3" class="deep"/>
+    <text x="546" y="495">Deep</text>
+    <rect x="614" y="484" width="14" height="14" rx="3" class="epic"/>
+    <text x="634" y="495">Epic</text>
+  </g>
+
+  <!-- Footer -->
+  <text x="40" y="540" class="label muted">Structured reports hand off between stages &#183; local artifacts keep the full loop explainable</text>
+  <text x="1060" y="540" text-anchor="end" class="label muted">arxiv:2412.20138</text>
 </svg>
