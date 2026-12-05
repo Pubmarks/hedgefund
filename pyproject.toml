@@ -5,6 +5,7 @@ description = "Agentic hedge fund research agents"
 license = "MIT"
 requires-python = ">=3.11"
 dependencies = [
+    "pydantic>=2.0",
     "opencode-agent-sdk>=0.4.12",
     "opencode-ai>=0.1.0a36",
     "python-dotenv>=1.0",
