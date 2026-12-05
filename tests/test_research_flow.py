@@ -50,6 +50,24 @@ class _Flow:
     async def run_agent(self, **kwargs) -> str:
         self.agent_calls.append(kwargs)
         name = kwargs.get("name", "agent")
+        if name == "research-manager":
+            return json.dumps(
+                {
+                    "current_price": 100.0,
+                    "bull": {"prob": 0.25, "target_price": 130.0, "driver": "upside"},
+                    "base": {"prob": 0.50, "target_price": 110.0, "driver": "base"},
+                    "bear": {"prob": 0.25, "target_price": 80.0, "driver": "downside"},
+                    "recommendation": "Buy",
+                    "core_target_weight": 0.9,
+                    "tactical_hedge": "none",
+                    "trim_price": None,
+                    "reentry_price": None,
+                    "stop_loss": None,
+                    "priced_in_assessment": "stub snapshot",
+                    "rationale": "stub EV-positive plan",
+                    "strategic_actions": ["Initiate per Buy rating"],
+                }
+            )
         return f"## Rating\nRating: Buy\n\nStub analysis from {name} for the instrument.\n"
 
 

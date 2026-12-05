@@ -19,25 +19,34 @@ async def run_trader(
         f" tailored for {ticker}. {instrument_context(ticker)} This plan incorporates insights"
         f" from current technical market trends, macroeconomic indicators, and social media"
         f" sentiment. Use this plan as a foundation for evaluating your next trading decision.\n\n"
-        f"Proposed Investment Plan: {investment_plan}\n\n"
-        f"Leverage these insights to make an informed and strategic decision.\n\n"
+        f"Proposed Investment Plan:\n{investment_plan}\n\n"
+        f"---\n\n"
+        f"The Research Manager's **Recommendation** uses Buy/Overweight/Hold/Underweight/Sell."
+        f" **Target Exposure & Horizon** states the core weight (e.g. 70% long) and any tactical hedge."
+        f" Your job is to translate that into portfolio deltas—not a blind binary exit.\n\n"
+        f"Rules:\n"
+        f"- **Underweight** means a partial trim toward the stated core weight, NOT a full SELL.\n"
+        f"- **Hold** means maintain core weight; tactical hedges are separate instructions.\n"
+        f"- **Sell** means exit toward 0% core; only use when the plan says Sell or core ~0%.\n"
+        f"- FINAL TRANSACTION PROPOSAL must match the economic action: partial trims → **HOLD** "
+        f"(with trim notes) unless the plan explicitly targets zero exposure.\n\n"
         f"Produce your trader proposal using exactly these fields:\n\n"
-        f"**Action**: <one of Buy/Hold/Sell>\n\n"
-        f"**Reasoning**: <the case for this action, anchored in the analysts' reports and the"
-        f" research plan — two to four sentences>\n\n"
-        f"**Entry Price**: <optional entry price target>\n\n"
-        f"**Stop Loss**: <optional stop-loss price>\n\n"
-        f"**Position Sizing**: <optional sizing guidance, e.g. '5% of portfolio'>\n\n"
+        f"**Core Position**: <e.g. HOLD 70% | REDUCE to 40% | ADD to 90% — mirror Target Exposure>\n\n"
+        f"**Tactical**: <hedges, conditional trims, or 'none' — from Strategic Actions>\n\n"
+        f"**Action**: <one of Buy/Hold/Sell — headline action on net exposure change>\n\n"
+        f"**Reasoning**: <two to four sentences anchored in the plan's EV, priced-in view, and horizon split>\n\n"
+        f"**Entry Price**: <optional entry or add level>\n\n"
+        f"**Stop Loss**: <optional invalidation from the plan>\n\n"
+        f"**Position Sizing**: <explicit % delta vs. prior, not vague>\n\n"
         f"End with the mandatory line:\n"
-        f"FINAL TRANSACTION PROPOSAL: **BUY** (or HOLD or SELL, uppercase, matching Action)\n\n"
+        f"FINAL TRANSACTION PROPOSAL: **BUY** (or HOLD or SELL, uppercase, matching net economic Action)\n\n"
     )
 
     content = await run_agent(
         prompt=prompt,
         system_prompt=(
-            "You are a trading agent analyzing market data to make investment decisions."
-            " Based on your analysis, provide a specific recommendation to buy, sell, or hold."
-            " Anchor your reasoning in the analysts' reports and the research plan."
+            "You are a trading agent translating a structured investment plan into execution."
+            " Preserve core-vs-tactical separation. Do not collapse Underweight into a full sell."
         ),
         model=cfg.deep_model,
         name="trader",

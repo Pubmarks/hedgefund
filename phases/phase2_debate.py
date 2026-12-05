@@ -4,6 +4,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from agent import read_report, report_written_within_utc_days
+from agents.market_snapshot import build_market_snapshot
 from agents.managers import run_research_manager
 from agents.researchers import run_bear_researcher, run_bull_researcher
 from config import Config
@@ -63,10 +64,12 @@ async def run_phase2(
 
     debate_path = cfg.reports_dir / ticker / "debate.md"
     if not report_written_within_utc_days(debate_path, cfg.cache_days):
+        market_snapshot = build_market_snapshot(market_report, fundamentals_report)
         await run_research_manager(
             ticker=ticker,
             out_path=debate_path,
             debate_history=debate_history,
             cfg=cfg,
+            market_snapshot=market_snapshot,
         )
     return debate_path
