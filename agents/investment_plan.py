@@ -137,6 +137,7 @@ def render_investment_plan_markdown(plan: InvestmentPlan) -> str:
     return (
         f"**Scenario Table**:\n"
         f"| Case | Probability | Price Target | Key Driver |\n"
+        f"|---|---|---|---|\n"
         f"| Bull | {plan.bull.prob * 100:.0f}% | ${plan.bull.target_price:.2f} | {plan.bull.driver} |\n"
         f"| Base | {plan.base.prob * 100:.0f}% | ${plan.base.target_price:.2f} | {plan.base.driver} |\n"
         f"| Bear | {plan.bear.prob * 100:.0f}% | ${plan.bear.target_price:.2f} | {plan.bear.driver} |\n"
